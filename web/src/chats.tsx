@@ -12,7 +12,8 @@ import { Page } from "./ui/page.tsx";
 
 type Link = { name: string; what: string; desktop: string; phone?: string; phoneFrame?: string };
 
-// a computer: a fine pointer that hovers (the Mac, its mouse); anything else is a phone or a tablet
+// a computer: a fine pointer that hovers (a Mac, its mouse); anything else is a phone or a tablet. Which address a
+// computer opens is the server's call: dsh's local door on the Mac itself, its door on the Tailscale name elsewhere.
 export const onComputer = () =>
   typeof window !== "undefined" && window.matchMedia("(hover: hover) and (pointer: fine)").matches;
 

@@ -5,6 +5,16 @@ technical; the plan and the runbook carry the detail.
 
 ## Decided
 
+- **2026-11-28 · Chat on another computer: dsh's local door only on the Mac itself.** A link's `desktop` address
+  (dsh's door at 127.0.0.1) answers only on the Mac that runs dsh, so a second computer with a mouse opened an
+  address that pointed at itself. `/api/links` now tells which computer asked: Tailscale Serve passes the visitor's
+  Tailscale address in X-Forwarded-For, and the Mac arrives from its own Tailscale address, one of its own network
+  addresses (`os.networkInterfaces()`). Any other device gets the link's `phone` address (dsh's door on the Tailscale
+  name) as its computer link; a request without the header (the dev server, a script) counts as the Mac, as before.
+  The browser can't tell which computer it is on, so the server decides. Rejected: the door on the Tailscale name
+  everywhere (the Mac's everyday browser is signed in to dsh at the local address); a per-browser switch (one more
+  choice to set on each device).
+
 - **2026-11-26 · Shopping's second live run: labels need half the kind's weight; must-haves code can check; store
   groups by their words.** Five made-up wants on the Mac's models. The headphones' must-have "noise-cancelling" sat on
   the ANC score, which no source gave: all eight pairs were flagged "no source says", and the best overall rested on

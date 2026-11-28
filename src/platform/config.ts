@@ -90,9 +90,9 @@ export const Settings = z.object({
     .default({ url: "http://127.0.0.1:8798", name: "af_heart" }),
   // oMLX's home, where its hourly usage table lives: the Cost page reads it, read only (empty: Cost says so)
   omlxHome: z.string().default(""),
-  // the other apps Home opens: my chats (the DeepSeek Harness). desktop: opened in its own tab on a computer, where
-  // that address is signed in; phone: its own window on a phone (dsh's door); phoneFrame: shown inside kestrel on a
-  // phone
+  // the other apps Home opens: my chats (the DeepSeek Harness). desktop: opened in its own tab on the Mac kestrel runs
+  // on, where that address is signed in; phone: dsh's door on the Tailscale name, its own window on a phone and the
+  // tab on any other computer (/api/links swaps it in); phoneFrame: shown inside kestrel on a phone
   links: z
     .array(
       z.object({
