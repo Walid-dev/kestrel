@@ -595,7 +595,9 @@ export function approveUpdate(db: DatabaseSync, lessonId: string): Lesson {
     throw new Refused("the lesson changed since this update was made: discard it and update the lesson again");
   const body = LessonBody.parse(stored.body);
   tx(db, () => {
-    keepVersion(db, lessonId, lesson.body, "update", stored.changes.map((c) => c.why || c.after).join("; "));
+    // the note: what the update changed, each reason without its full stop, parted by a middle dot
+    const note = stored.changes.map((c) => (c.why || c.after).replace(/[\s.;]+$/, "")).join(" · ");
+    keepVersion(db, lessonId, lesson.body, "update", note);
     db.prepare("UPDATE lessons SET body = ? WHERE id = ?").run(JSON.stringify(body), lessonId);
     db.prepare("DELETE FROM lesson_updates WHERE lesson = ?").run(lessonId);
   });

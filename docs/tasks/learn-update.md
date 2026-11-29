@@ -1,6 +1,6 @@
 # Update this lesson — the build plan
 
-**Status: planned** (2026-11-29), built step by step on its branch.
+**Status: built** (2026-11-29) on its branch, waiting for its review and the live eval.
 
 ## What it is
 
@@ -66,6 +66,10 @@ the lesson.
 the evals on the stand-in (the lesson update's cases join `evals/learn/run.ts`). A live run, for the record in
 `docs/eval/`, waits for the computer's models: `node evals/learn/run.ts --live` runs the update's cases on the careful
 model (and Ask's on the fast one, as before).
+
+The page was checked at a phone's width and a computer's, in both themes, on the dev server with made-up data: the
+quiet action, the steps while it works, a proposal, "no change needed", a failure, and the earlier versions after an
+approve.
 
 ## Out of scope
 

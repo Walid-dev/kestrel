@@ -15,6 +15,7 @@ import { Card } from "./ui/card.tsx";
 import { useConfirm } from "./ui/confirm.tsx";
 import { cx } from "./ui/cx.ts";
 import { Dialog } from "./ui/dialog.tsx";
+import { Diff } from "./ui/diff.tsx";
 import { EmptyState } from "./ui/empty.tsx";
 import { Field } from "./ui/field.tsx";
 import { Figure, Figures } from "./ui/figures.tsx";
@@ -1360,6 +1361,14 @@ export function Design() {
             <span className="chip chip-caps tone-green justify-self-start">Partly right</span>
             <p className="m-0 text-body">The cooling is right; the nectar was missed.</p>
           </div>
+        </Part>
+
+        <Part
+          title="Diff"
+          when="A change before it is kept, as code diffs read: the line out in red after a minus, the line in green after a plus, context in ink, on the sunk ground. Notes' review shows each change the model placed; a lesson's update each line it would change, and a new line under the one it follows."
+        >
+          <Diff old="A hive keeps one queen." now="A hive keeps one queen, and swarms when it grows too full." />
+          <Diff old="Workers fan the brood." now={"Workers fan the brood.\nDrones leave the hive in autumn."} />
         </Part>
 
         <Part
