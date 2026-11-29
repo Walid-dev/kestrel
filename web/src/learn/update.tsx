@@ -83,11 +83,11 @@ function Change({ c, sources }: { c: UpdateChange; sources: UpdateSource[] }) {
         {c.label}
         {c.kind === "added" ? " · a new line" : ""}
       </span>
-      {c.why && (
-        <p className="m-0 text-detail text-ink">
-          {c.why} <Cites ns={c.sources} sources={sources} />
-        </p>
-      )}
+      {/* its pages show even when the model gave no reason: every change placed has a page read behind it */}
+      <p className="m-0 text-detail text-ink">
+        {c.why && `${c.why} `}
+        <Cites ns={c.sources} sources={sources} />
+      </p>
       <Diff old={c.before} now={c.kind === "added" ? `${c.before}\n${c.after}` : c.after} />
     </li>
   );
@@ -183,16 +183,14 @@ export function LessonUpdate({ id, pack }: { id: string; pack: string }) {
     setError("");
   };
   const failed = (e: Error) => setError(sentence(e.message));
-  const settle = () => {
-    for (const key of [
-      ["lesson-update", id],
-      ["lesson-versions", id],
-      ["lesson", id],
-      ["pack", pack],
-    ])
-      queryClient.invalidateQueries({ queryKey: key });
-    queryClient.invalidateQueries({ queryKey: ["learn-overview"] });
-  };
+  // returned, so each button stays disabled until the page has caught up: a second tap on Update while the first's
+  // answer loads would be refused as an update already running
+  const settle = () =>
+    Promise.all(
+      [["lesson-update", id], ["lesson-versions", id], ["lesson", id], ["pack", pack], ["learn-overview"]].map((key) =>
+        queryClient.invalidateQueries({ queryKey: key }),
+      ),
+    );
   const start = useMutation({
     mutationFn: () => send(`${at(id)}/update`, "POST"),
     onMutate: begin,
