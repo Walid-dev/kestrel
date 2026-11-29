@@ -32,7 +32,8 @@ the lesson.
   means, the example, the words, the checks; a guide's lines, entries, callouts and table rows). It answers with
   changes: a line as it should read now, or a new line after a line in a list, each with its reason and the numbers of
   the pages that say so. Code applies them to a copy of the lesson and checks the result with zod (`LessonBody`), so
-  the proposal is the same lesson shape. Diagrams, code and terms stay as written, and a line too long to show whole
+  the proposal is the same lesson shape. Diagrams, code and terms stay as written (a word line's meaning can change,
+  never its term: the next update searches with the terms, so a rename is left out), and a line too long to show whole
   (over 2,000 characters) is never offered, so a change can't keep half of it. A change lands only on a line the
   prompt showed (a long guide's last lines may not fit its room), and whole: words too long for a line are refused,
   never cut. A new line after an analogy is a plain line, and a table row with an empty cell can change too.

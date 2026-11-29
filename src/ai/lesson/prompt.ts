@@ -2,7 +2,7 @@
 // on the lesson's topic, and what to answer. It asks for the newest facts the pages state first, then the comparison,
 // so the model looks for what changed rather than for a page that agrees with the lesson (a chat once called a lesson
 // current and found the latest change only after three pushes). Changes name lines; the code places them.
-export const UPDATE_VERSION = 1;
+export const UPDATE_VERSION = 2; // 2: a word's term stays as written
 export const SYSTEM =
   "You keep one person's lessons current, from what the web says now. Reply with ONE JSON OBJECT only, no prose around it.";
 
@@ -23,7 +23,8 @@ export function updatePrompt(input: {
     "",
     `THE LESSON: ${input.title}`,
     'Its lines, each with its number and its part. A part marked "list" can take a new line after any of its lines.',
-    'A word line reads "term: meaning". A table row\'s cells are parted by " | ".',
+    'A word line reads "term: meaning": its term stays as written, so a new term is a new word line after it.',
+    'A table row\'s cells are parted by " | ".',
     ...input.lines.map((l) => `${l.id} [${l.label}${l.list ? " · list" : ""}] ${l.text}`),
     "",
     "THE PAGES kestrel read on the web when it searched for what is new on this topic (cite a page by its number):",

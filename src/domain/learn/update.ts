@@ -121,6 +121,7 @@ export type Slot = {
   at: (string | number)[]; // where it sits in the body
   form: Form;
   cells?: number; // a table row's width
+  term?: string; // a word's term, which stays as written
 };
 
 const str = (v: unknown): string => (typeof v === "string" ? v : "");
@@ -136,10 +137,16 @@ const lineOf = (v: unknown): { text: string; form: Form } | null => {
 
 export function lessonSlots(body: LessonBody): Slot[] {
   const out: Omit<Slot, "id">[] = [];
-  const put = (label: string, at: Slot["at"], text: string, list: boolean, form: Form = "text", cells?: number) => {
+  const put = (
+    label: string,
+    at: Slot["at"],
+    text: string,
+    list: boolean,
+    form: Form = "text",
+    more: Pick<Slot, "cells" | "term"> = {},
+  ) => {
     // a line too long to show whole is never offered: a change to half a line would lose the rest
-    if (text.trim() && text.length <= LINE_CHARS)
-      out.push({ label, at, text, list, form, ...(cells ? { cells } : {}) });
+    if (text.trim() && text.length <= LINE_CHARS) out.push({ label, at, text, list, form, ...more });
   };
   const each = (label: string, at: Slot["at"], v: unknown) => {
     if (Array.isArray(v))
@@ -154,7 +161,7 @@ export function lessonSlots(body: LessonBody): Slot[] {
   each("What it means", ["explain"], body.explain);
   put("Example", ["example"], body.example, false);
   body.words.forEach((w, i) => {
-    put("Words", ["words", i], `${w.w}: ${w.m}`, true, "word");
+    put("Words", ["words", i], `${w.w}: ${w.m}`, true, "word", { term: w.w });
   });
   // a guide's checks are its entries' own (gathered for Practice): they change in their entry, below
   if (!body.blocks.length)
@@ -192,7 +199,7 @@ export function lessonSlots(body: LessonBody): Slot[] {
         if (Array.isArray(b.rows))
           b.rows.forEach((r, k) => {
             if (Array.isArray(r) && r.length > 1 && r.every((c) => typeof c === "string"))
-              put("Table", [...at, "rows", k], r.join(" | "), true, "row", r.length);
+              put("Table", [...at, "rows", k], r.join(" | "), true, "row", { cells: r.length });
           });
         break;
     }
@@ -248,6 +255,12 @@ function formed(slot: Slot, text: string, adding: boolean): unknown {
   if (text.length > LINE_CHARS) return null;
   if (slot.form === "like") return adding ? text : { like: text };
   if (slot.form === "word") {
+    // in place, a word keeps its term as written (a rename is left out before this); a new word brings its own
+    if (!adding && slot.term !== undefined) {
+      const head = `${clean(slot.term)}: `;
+      const m = text.startsWith(head) ? text.slice(head.length).trim() : "";
+      return m ? { w: slot.term, m } : null;
+    }
     const cut = text.indexOf(": ");
     const w = text.slice(0, cut).trim();
     const m = text.slice(cut + 2).trim();
@@ -293,6 +306,7 @@ const LEFT = {
   unseen: "a change for a line it wasn't shown (the lesson is too long to show whole)",
   list: "a new line after a line that isn't in a list",
   words: "a change with no words",
+  term: "a change that renames a term (a term stays as written; its meaning can change)",
   fit: "a change that doesn't fit its line (a word without its meaning, a table row with the wrong number of cells, words too long for a line)",
   twice: "a second change for the same line",
 };
@@ -304,6 +318,7 @@ function whyLeft(c: {
   slot: Slot | undefined;
   unseen: boolean;
   adding: boolean;
+  renames: boolean;
   value: unknown;
   twice: boolean;
 }): string {
@@ -311,6 +326,7 @@ function whyLeft(c: {
   if (!c.text) return LEFT.words;
   if (!c.slot) return c.unseen ? LEFT.unseen : LEFT.line;
   if (c.adding && !c.slot.list) return LEFT.list;
+  if (c.renames) return LEFT.term;
   if (c.value === null) return LEFT.fit;
   if (c.twice) return LEFT.twice;
   return "";
@@ -341,8 +357,11 @@ export function placeChanges(
     const slot = unseen ? undefined : byId.get(id);
     if (!adding && slot && text === clean(slot.text)) continue; // the line as it is: nothing changes, nothing left out
     const value = slot && text ? formed(slot, text, adding) : null;
+    // a word's term stays as written: the plan keeps terms, and the next update searches with them
+    const renames =
+      !adding && slot?.term !== undefined && text.includes(": ") && !text.startsWith(`${clean(slot.term)}: `);
     const twice = !adding && slot !== undefined && touched.has(slot.id);
-    const why = whyLeft({ sources, text, slot, unseen, adding, value, twice });
+    const why = whyLeft({ sources, text, slot, unseen, adding, renames, value, twice });
     if (why || !slot) {
       leftOut.push(why || LEFT.line);
       continue;

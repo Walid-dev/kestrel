@@ -138,10 +138,10 @@ test("the proposal is saved: each change placed on the lesson's own shape, tied 
   assert.equal(getLesson(db, lesson.id)?.body.say[0], BODY.say[0]);
   // the call is on record, on the careful model, with no words
   const call = db.prepare("SELECT model, purpose, outcome FROM model_calls").get() as Record<string, string>;
-  assert.deepEqual({ ...call }, { model: "careful-model", purpose: "learn-update:v1", outcome: "ok" });
+  assert.deepEqual({ ...call }, { model: "careful-model", purpose: "learn-update:v2", outcome: "ok" });
 });
 
-test("a source that wasn't read is dropped; a change left with none, or that doesn't fit its line, is left out", () => {
+test("a source that wasn't read is dropped; a change left with none, that doesn't fit its line or renames a term, is left out", () => {
   const pages = [{ n: 1, title: "Made-up notes", url: "https://wrenline.example/releases/" }];
   const placed = placeChanges(
     LessonBody.parse(BODY),
@@ -159,6 +159,9 @@ test("a source that wasn't read is dropped; a change left with none, or that doe
       { line: "L6", text: "pipe without its meaning", why: "No colon.", sources: [1] },
       { line: "L42", text: "A line the lesson doesn't have.", why: "Made up.", sources: [1] },
       { line: "L1", text: "A second take on the lede.", why: "Twice.", sources: [1] },
+      // a word's meaning can change; its term stays as written, so a rename is left out
+      { line: "L6", text: "pipe: the transport for a tool on one computer", why: "Docs.", sources: [1] },
+      { line: "L7", text: "Pixel: the transport across the network", why: "Renamed.", sources: [1] },
     ],
     pages,
   );
@@ -167,6 +170,7 @@ test("a source that wasn't read is dropped; a change left with none, or that doe
     [
       ["L1", [1]], // page 7 was never read: dropped from the change
       ["L4", [1]],
+      ["L6", [1]],
     ],
   );
   assert.deepEqual(placed.leftOut, [
@@ -175,10 +179,15 @@ test("a source that wasn't read is dropped; a change left with none, or that doe
     "a change that doesn't fit its line (a word without its meaning, a table row with the wrong number of cells, words too long for a line)",
     "a change for a line the lesson doesn't have",
     "a second change for the same line",
+    "a change that renames a term (a term stays as written; its meaning can change)",
   ]);
   assert.equal(placed.body.short, "Wrenline 3.0 lets a model call tools.");
   assert.equal(placed.body.say[1], BODY.say[1]); // its source was never read: the line stays
   assert.equal(placed.body.explain[0], "The pipe transport runs the tool locally.");
+  assert.deepEqual(placed.body.words, [
+    { w: "pipe", m: "the transport for a tool on one computer" },
+    BODY.words[1], // the next update searches with its terms: none renamed
+  ]);
 });
 
 test("a change lands only on a line the prompt showed, whole, in its line's own form", () => {
