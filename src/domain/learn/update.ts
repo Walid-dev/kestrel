@@ -255,7 +255,8 @@ function formed(slot: Slot, text: string, adding: boolean): unknown {
   if (text.length > LINE_CHARS) return null;
   if (slot.form === "like") return adding ? text : { like: text };
   if (slot.form === "word") {
-    // in place, a word keeps its term as written (a rename is left out before this); a new word brings its own
+    // in place, a word keeps its term as written (placeChanges leaves a rename out, with its own reason); a new word
+    // brings its own
     if (!adding && slot.term !== undefined) {
       const head = `${clean(slot.term)}: `;
       const m = text.startsWith(head) ? text.slice(head.length).trim() : "";
@@ -350,16 +351,18 @@ export function placeChanges(
   const adds: { slot: Slot; value: unknown; seq: number }[] = [];
   for (const [seq, p] of proposed.entries()) {
     const sources = readSources(p.sources, pages);
-    const text = clean(p.text, Number.POSITIVE_INFINITY); // whole: formed refuses words too long for a line
+    let text = clean(p.text, Number.POSITIVE_INFINITY); // whole: formed refuses words too long for a line
     const adding = !p.line && Boolean(p.after);
     const id = p.line ?? p.after ?? "";
     const unseen = byId.has(id) && !shown.has(id);
     const slot = unseen ? undefined : byId.get(id);
+    // a word's term stays as written: the plan keeps terms, and the next update searches with them. A term the model
+    // wrote in another case ("Pipe" at the line's start) is the same term, written back as the lesson has it
+    const head = !adding && slot?.term !== undefined ? `${clean(slot.term)}: ` : "";
+    if (head && text.slice(0, head.length).toLowerCase() === head.toLowerCase()) text = head + text.slice(head.length);
+    const renames = head !== "" && text.includes(": ") && !text.startsWith(head);
     if (!adding && slot && text === clean(slot.text)) continue; // the line as it is: nothing changes, nothing left out
     const value = slot && text ? formed(slot, text, adding) : null;
-    // a word's term stays as written: the plan keeps terms, and the next update searches with them
-    const renames =
-      !adding && slot?.term !== undefined && text.includes(": ") && !text.startsWith(`${clean(slot.term)}: `);
     const twice = !adding && slot !== undefined && touched.has(slot.id);
     const why = whyLeft({ sources, text, slot, unseen, adding, renames, value, twice });
     if (why || !slot) {

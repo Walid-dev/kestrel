@@ -159,8 +159,8 @@ test("a source that wasn't read is dropped; a change left with none, that doesn'
       { line: "L6", text: "pipe without its meaning", why: "No colon.", sources: [1] },
       { line: "L42", text: "A line the lesson doesn't have.", why: "Made up.", sources: [1] },
       { line: "L1", text: "A second take on the lede.", why: "Twice.", sources: [1] },
-      // a word's meaning can change; its term stays as written, so a rename is left out
-      { line: "L6", text: "pipe: the transport for a tool on one computer", why: "Docs.", sources: [1] },
+      // a word's meaning can change; its term stays as written (in the lesson's case), so a rename is left out
+      { line: "L6", text: "Pipe: the transport for a tool on one computer", why: "Docs.", sources: [1] },
       { line: "L7", text: "Pixel: the transport across the network", why: "Renamed.", sources: [1] },
     ],
     pages,
@@ -188,6 +188,7 @@ test("a source that wasn't read is dropped; a change left with none, that doesn'
     { w: "pipe", m: "the transport for a tool on one computer" },
     BODY.words[1], // the next update searches with its terms: none renamed
   ]);
+  assert.equal(placed.changes[2].after, "pipe: the transport for a tool on one computer"); // shown as it will be kept
 });
 
 test("a change lands only on a line the prompt showed, whole, in its line's own form", () => {
