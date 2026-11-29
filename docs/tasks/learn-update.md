@@ -63,8 +63,9 @@ the lesson.
 ## The checks
 
 `node --run check`: lint, types, tests (the update's domain and route tests), the boundaries, the design check, and
-the evals on the stand-in (the lesson update's cases join `evals/learn/run.ts`). A live run on the careful model, for
-the record in `docs/eval/`, waits for the computer's models: `node evals/learn/run.ts --live --model careful`.
+the evals on the stand-in (the lesson update's cases join `evals/learn/run.ts`). A live run, for the record in
+`docs/eval/`, waits for the computer's models: `node evals/learn/run.ts --live` runs the update's cases on the careful
+model (and Ask's on the fast one, as before).
 
 ## Out of scope
 

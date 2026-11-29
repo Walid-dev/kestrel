@@ -200,6 +200,19 @@ export function lessonSlots(body: LessonBody): Slot[] {
   return out.map((s, i) => ({ ...s, id: `L${i + 1}` }));
 }
 
+// the lines as the prompt shows them, up to their room: a line past it can't be changed this time, and the ids stay
+// the ones placeChanges knows (the eval builds its prompts the same way)
+export function promptLines(body: LessonBody): UpdateLine[] {
+  const lines: UpdateLine[] = [];
+  let room = ALL_LINES_CHARS;
+  for (const s of lessonSlots(body)) {
+    room -= s.text.length;
+    if (room < 0) break;
+    lines.push({ id: s.id, label: s.label, list: s.list, text: clean(s.text) });
+  }
+  return lines;
+}
+
 // ── Placing the changes ──────────────────────────────────────────────────────────────────────────────────────────
 
 // a cited page among the pages read, by its number or its address; anything else was never fetched, and is dropped
@@ -500,21 +513,17 @@ export function startUpdate(
       step("Comparing with the lesson");
       const model = modelFor(db, settings, "learn-update");
       const effective = { ...settings.models, careful: model, fast: model };
-      // the lesson's lines up to their room: a line past it can't be changed this time, and the ids stay the same
-      const lines: UpdateLine[] = [];
-      let room = ALL_LINES_CHARS;
-      for (const s of lessonSlots(lesson.body)) {
-        const text = clean(s.text);
-        room -= text.length;
-        if (room < 0) break;
-        lines.push({ id: s.id, label: s.label, list: s.list, text });
-      }
       const got = await callModel(
         effective,
         {
           model,
           system: SYSTEM,
-          prompt: updatePrompt({ title: lesson.title, today: now().toISOString().slice(0, 10), lines, pages: read }),
+          prompt: updatePrompt({
+            title: lesson.title,
+            today: now().toISOString().slice(0, 10),
+            lines: promptLines(lesson.body),
+            pages: read,
+          }),
           maxTokens: MAX_TOKENS,
           thinking: true,
         },
