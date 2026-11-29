@@ -33,7 +33,9 @@ the lesson.
   changes: a line as it should read now, or a new line after a line in a list, each with its reason and the numbers of
   the pages that say so. Code applies them to a copy of the lesson and checks the result with zod (`LessonBody`), so
   the proposal is the same lesson shape. Diagrams, code and terms stay as written, and a line too long to show whole
-  (over 2,000 characters) is never offered, so a change can't keep half of it.
+  (over 2,000 characters) is never offered, so a change can't keep half of it. A change lands only on a line the
+  prompt showed (a long guide's last lines may not fit its room), and whole: words too long for a line are refused,
+  never cut. A new line after an analogy is a plain line, and a table row with an empty cell can change too.
 - **Sources that were read.** Only the pages kestrel read are numbered. A source that wasn't fetched (a number out of
   range, an address no page had) is dropped; a change left with none is dropped too, and the proposal says how many
   were left out and why. "No change needed" is a real answer: it says what was checked and the newest thing found.

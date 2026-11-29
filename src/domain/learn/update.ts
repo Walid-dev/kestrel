@@ -241,9 +241,12 @@ const address = (u: string): string => {
 };
 const clean = (s: string, max = LINE_CHARS): string => s.replaceAll(/\s+/g, " ").trim().slice(0, max);
 
-// the value a line takes in the body, in its own form; null when the words don't fit it
-function formed(slot: Slot, text: string): unknown {
-  if (slot.form === "like") return { like: text };
+// the value a line takes in the body, in its own form; null when the words don't fit it. Words too long for a line are
+// refused, never cut: a cut line would lose its end. A new line after an analogy is a plain line: a fact from the web
+// is no analogy
+function formed(slot: Slot, text: string, adding: boolean): unknown {
+  if (text.length > LINE_CHARS) return null;
+  if (slot.form === "like") return adding ? text : { like: text };
   if (slot.form === "word") {
     const cut = text.indexOf(": ");
     const w = text.slice(0, cut).trim();
@@ -251,8 +254,11 @@ function formed(slot: Slot, text: string): unknown {
     return cut > 0 && w && m ? { w, m } : null;
   }
   if (slot.form === "row") {
-    const cells = text.split(" | ").map((c) => c.trim());
-    return cells.length === slot.cells ? cells : null;
+    // the prompt shows an empty cell as " | | " (its spaces collapsed), so a row that doesn't split into its width on
+    // " | " is tried again with the spaces around each bar optional
+    const strict = text.split(" | ").map((c) => c.trim());
+    const loose = text.split(/ ?\| ?/).map((c) => c.trim());
+    return strict.length === slot.cells ? strict : loose.length === slot.cells ? loose : null;
   }
   return text;
 }
@@ -284,9 +290,10 @@ function gatheredChecks(blocks: Record<string, unknown>[]): { q: string; a: stri
 const LEFT = {
   source: "a change with no page it read behind it",
   line: "a change for a line the lesson doesn't have",
+  unseen: "a change for a line it wasn't shown (the lesson is too long to show whole)",
   list: "a new line after a line that isn't in a list",
   words: "a change with no words",
-  fit: "a change that doesn't fit its line (a word without its meaning, a table row with the wrong number of cells)",
+  fit: "a change that doesn't fit its line (a word without its meaning, a table row with the wrong number of cells, words too long for a line)",
   twice: "a second change for the same line",
 };
 
@@ -295,13 +302,14 @@ function whyLeft(c: {
   sources: number[];
   text: string;
   slot: Slot | undefined;
+  unseen: boolean;
   adding: boolean;
   value: unknown;
   twice: boolean;
 }): string {
   if (!c.sources.length) return LEFT.source;
   if (!c.text) return LEFT.words;
-  if (!c.slot) return LEFT.line;
+  if (!c.slot) return c.unseen ? LEFT.unseen : LEFT.line;
   if (c.adding && !c.slot.list) return LEFT.list;
   if (c.value === null) return LEFT.fit;
   if (c.twice) return LEFT.twice;
@@ -317,6 +325,8 @@ export function placeChanges(
 ): { body: LessonBody; changes: UpdateChange[]; leftOut: string[] } {
   const slots = lessonSlots(body);
   const byId = new Map(slots.map((s) => [s.id, s]));
+  // only the lines the prompt showed: a line past its room was never seen, so a change for it would be written blind
+  const shown = new Set(promptLines(body).map((l) => l.id));
   const copy = structuredClone(body);
   const changes: UpdateChange[] = [];
   const leftOut: string[] = [];
@@ -324,19 +334,21 @@ export function placeChanges(
   const adds: { slot: Slot; value: unknown; seq: number }[] = [];
   for (const [seq, p] of proposed.entries()) {
     const sources = readSources(p.sources, pages);
-    const text = clean(p.text);
+    const text = clean(p.text, Number.POSITIVE_INFINITY); // whole: formed refuses words too long for a line
     const adding = !p.line && Boolean(p.after);
-    const slot = byId.get(p.line ?? p.after ?? "");
-    const value = slot && text ? formed(slot, text) : null;
+    const id = p.line ?? p.after ?? "";
+    const unseen = byId.has(id) && !shown.has(id);
+    const slot = unseen ? undefined : byId.get(id);
+    if (!adding && slot && text === clean(slot.text)) continue; // the line as it is: nothing changes, nothing left out
+    const value = slot && text ? formed(slot, text, adding) : null;
     const twice = !adding && slot !== undefined && touched.has(slot.id);
-    const why = whyLeft({ sources, text, slot, adding, value, twice });
+    const why = whyLeft({ sources, text, slot, unseen, adding, value, twice });
     if (why || !slot) {
       leftOut.push(why || LEFT.line);
       continue;
     }
     if (adding) adds.push({ slot, value, seq });
     else {
-      if (text === clean(slot.text)) continue; // the line as it is: nothing changes
       touched.add(slot.id);
       const { box, key } = parentOf(copy, slot.at);
       box[key] = value;

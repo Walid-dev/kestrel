@@ -1,6 +1,7 @@
 // Update this lesson, on an in-memory database with the stand-in model and a made-up web: the proposal is saved with
 // its changes placed on the lesson's own shape; a source that wasn't read is dropped, and a change left with none goes;
-// nothing of a lesson's examples reaches a search; Approve keeps the old version and Restore brings it back; my own
+// a change lands only on a line the model was shown, whole and in its line's form; nothing of a lesson's examples
+// reaches a search; Approve keeps the old version and Restore brings it back; my own
 // lessons stay off the web; a restart never leaves an update spinning. Made-up lessons and pages only.
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
@@ -171,13 +172,56 @@ test("a source that wasn't read is dropped; a change left with none, or that doe
   assert.deepEqual(placed.leftOut, [
     "a change with no page it read behind it",
     "a new line after a line that isn't in a list",
-    "a change that doesn't fit its line (a word without its meaning, a table row with the wrong number of cells)",
+    "a change that doesn't fit its line (a word without its meaning, a table row with the wrong number of cells, words too long for a line)",
     "a change for a line the lesson doesn't have",
     "a second change for the same line",
   ]);
   assert.equal(placed.body.short, "Wrenline 3.0 lets a model call tools.");
   assert.equal(placed.body.say[1], BODY.say[1]); // its source was never read: the line stays
   assert.equal(placed.body.explain[0], "The pipe transport runs the tool locally.");
+});
+
+test("a change lands only on a line the prompt showed, whole, in its line's own form", () => {
+  const pages = [{ n: 1, title: "Made-up notes", url: "https://wrenline.example/releases" }];
+  // twelve long lines: the prompt's room ends before the last of them, which the model never sees
+  const long = LessonBody.parse({
+    short: "Wrenline in short.",
+    say: Array.from({ length: 12 }, (_, i) => `${"word ".repeat(300)}${i}`),
+  });
+  const hidden = lessonSlots(long).at(-1)?.id ?? "";
+  const blind = placeChanges(long, [{ line: hidden, text: "Written blind.", why: "Made up.", sources: [1] }], pages);
+  assert.deepEqual(blind.leftOut, ["a change for a line it wasn't shown (the lesson is too long to show whole)"]);
+  assert.deepEqual(blind.body, long);
+
+  const guide = LessonBody.parse({
+    short: "Wrenline in short.",
+    blocks: [
+      { type: "lines", lines: ["Wrenline calls tools.", { like: "Like a plug that fits every tool." }] },
+      { type: "table", head: ["Version", "Note", "Transports"], rows: [["2.0", "", "pipe, stream"]] },
+    ],
+  });
+  // L1 the lede, L2 the line, L3 the analogy, L4 the table's row, shown as "2.0 | | pipe, stream"
+  const placed = placeChanges(
+    guide,
+    [
+      { after: "L3", text: "Wrenline 3.0 adds push.", why: "3.0 shipped.", sources: [1] },
+      { line: "L4", text: "2.0 | | pipe, push", why: "3.0 retired stream.", sources: [1] },
+      { line: "L2", text: "Wrenline calls tools.", why: "The line as it is.", sources: [] },
+      { line: "L1", text: "word ".repeat(450), why: "Too long for a line.", sources: [1] },
+    ],
+    pages,
+  );
+  assert.deepEqual(placed.body.blocks[0].lines, [
+    "Wrenline calls tools.",
+    { like: "Like a plug that fits every tool." },
+    "Wrenline 3.0 adds push.", // a plain line: a fact from the web is no analogy
+  ]);
+  assert.deepEqual(placed.body.blocks[1].rows, [["2.0", "", "pipe, push"]]); // its empty cell kept
+  // the line as it is changes nothing and isn't left out; words too long for a line are refused, never cut
+  assert.deepEqual(placed.leftOut, [
+    "a change that doesn't fit its line (a word without its meaning, a table row with the wrong number of cells, words too long for a line)",
+  ]);
+  assert.equal(placed.body.short, "Wrenline in short.");
 });
 
 test("nothing of a lesson's examples reaches a search: the words come from its title and terms, checked in code", async () => {
