@@ -12,6 +12,7 @@ export type Use =
   | "research-ask"
   | "quiz"
   | "quiz-explain"
+  | "learn-update"
   | "letter"
   | "news-pick"
   | "news-write"
@@ -26,6 +27,10 @@ export const USES: { use: Use; what: string }[] = [
   { use: "research-ask", what: "Research: the questions it asks me first, on Research's model unless picked apart" },
   { use: "quiz", what: "Quiz: marking my answer to a lesson's question" },
   { use: "quiz-explain", what: "Quiz: the rich explanation after each question" },
+  {
+    use: "learn-update",
+    what: "Learn: a lesson brought up to date from what changed on the web, its changes proposed",
+  },
   { use: "letter", what: "Cover letters: a letter written the way an application writes it" },
   { use: "news-pick", what: "The morning news: choosing the day's stories from what the feeds brought" },
   { use: "news-write", what: "The morning news: the brief, written in plain words" },

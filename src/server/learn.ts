@@ -1,12 +1,14 @@
 // The Learn routes, mounted on the one app by main.ts: packs by area (Learn, Interview prep), the front page's
-// overview, lessons, search, the quiz (kept as I take it), the review ladder, and the interview helper's ears — sound
-// in, the nearest prepared answer out. Ask on a lesson or a question is Ask's (server/ask.ts). A Refused from the
-// domain answers 400 with its reason.
+// overview, lessons, search, Update this lesson (its proposal, Approve, Discard, the earlier versions and Restore),
+// the quiz (kept as I take it), the review ladder, and the interview helper's ears — sound in, the nearest prepared
+// answer out. Ask on a lesson or a question is Ask's (server/ask.ts). A Refused from the domain answers 400 with its
+// reason.
 import type { DatabaseSync } from "node:sqlite";
 import { zValidator } from "@hono/zod-validator";
 import type { Context, Hono } from "hono";
 import { z } from "zod";
 import { hear } from "../ai/asr.ts";
+import { isMine } from "../domain/learn/ask.ts";
 import type { Area } from "../domain/learn/lessons.ts";
 import {
   addLesson,
@@ -35,6 +37,15 @@ import {
   startQuiz,
 } from "../domain/learn/quiz.ts";
 import { gradeLesson, lessonStates, practiceList, stateOf } from "../domain/learn/review.ts";
+import {
+  approveUpdate,
+  discardUpdate,
+  getUpdate,
+  listVersions,
+  restoreVersion,
+  startUpdate,
+  sweepUpdates,
+} from "../domain/learn/update.ts";
 import { Refused } from "../domain/notes/documents.ts";
 import { record } from "../platform/activity.ts";
 import type { Settings } from "../platform/config.ts";
@@ -43,6 +54,7 @@ const MAX_SOUND_BYTES = 2_000_000; // the ears take 2 MB at most: about a minute
 const area = (v: string | undefined): Area | undefined => (v === "learn" || v === "interview" ? v : undefined);
 
 export function mountLearn(app: Hono, db: DatabaseSync, settings: Settings) {
+  sweepUpdates(db); // an update a restart cut short says so, as Research's do
   // a refusal is the request's fault (400); a model door that is down is the server's, for a while (503)
   const refusing = (c: { json: (o: unknown, s: 400 | 503) => Response }, e: unknown) => {
     if (e instanceof ModelDown) return c.json({ error: e.message }, 503);
@@ -97,8 +109,58 @@ export function mountLearn(app: Hono, db: DatabaseSync, settings: Settings) {
       | { name: string; area: Area }
       | undefined;
     const state = stateOf({ due: r?.due ?? null, level: r?.level ?? null }, new Date());
-    return c.json({ ...lesson, state, packName: pack?.name ?? "", area: pack?.area ?? "learn" });
+    // mine: my prepared answers and my own packs, which stay off the web (no Update there)
+    return c.json({
+      ...lesson,
+      state,
+      packName: pack?.name ?? "",
+      area: pack?.area ?? "learn",
+      mine: isMine(db, lesson.id),
+    });
   });
+  // Update this lesson: start one (it runs in the background and Live follows it), read it as it works and its
+  // proposal once ready, Approve or Discard it; the earlier versions, and Restore
+  const lessonId = z.object({ id: z.string().min(1).max(300) });
+  app.get("/api/learn/lessons/:id/update", zValidator("param", lessonId), (c) =>
+    c.json({ update: getUpdate(db, c.req.valid("param").id) }),
+  );
+  app.post("/api/learn/lessons/:id/update", zValidator("param", lessonId), (c) => {
+    try {
+      return c.json({ id: startUpdate(db, settings, c.req.valid("param").id).id }, 202);
+    } catch (e) {
+      return refusing(c, e);
+    }
+  });
+  app.post("/api/learn/lessons/:id/update/approve", zValidator("param", lessonId), (c) => {
+    try {
+      return c.json({ lesson: approveUpdate(db, c.req.valid("param").id) });
+    } catch (e) {
+      return refusing(c, e);
+    }
+  });
+  app.delete("/api/learn/lessons/:id/update", zValidator("param", lessonId), (c) => {
+    try {
+      discardUpdate(db, c.req.valid("param").id);
+      return c.json({ ok: true });
+    } catch (e) {
+      return refusing(c, e);
+    }
+  });
+  app.get("/api/learn/lessons/:id/versions", zValidator("param", lessonId), (c) =>
+    c.json({ versions: listVersions(db, c.req.valid("param").id) }),
+  );
+  app.post(
+    "/api/learn/lessons/:id/versions/:vid/restore",
+    zValidator("param", lessonId.extend({ vid: z.string().min(1).max(64) })),
+    (c) => {
+      try {
+        const { id, vid } = c.req.valid("param");
+        return c.json({ lesson: restoreVersion(db, id, vid) });
+      } catch (e) {
+        return refusing(c, e);
+      }
+    },
+  );
   app.get("/api/learn/search", (c) =>
     c.json({
       lessons: searchLessons(db, c.req.query("q") ?? "", area(c.req.query("area"))).map(({ body, ...l }) => ({
