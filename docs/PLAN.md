@@ -129,6 +129,9 @@ Each gets its own step-by-step plan, reviewed, before it starts.
   check questions.
 - One reader with Listen, Follow, notes and search; Practice with spaced review; Live (the question heard, the best
   answer in large text).
+- Update this lesson (built 2026-11-29): kestrel looks on the web for what changed since the lesson was written and
+  proposes the changes, each with the pages it read; I approve or discard them, and every earlier version stays and
+  can come back. The plan: [docs/tasks/learn-update.md](tasks/learn-update.md).
 
 ### v0.5 · The rest, and the old setup retired
 
@@ -200,6 +203,17 @@ Each gets its own step-by-step plan, reviewed, before it starts.
 - Built on shared parts: one list engine for every kind of listing (fields, filters, sorts, a card, marks), Research's
   page gathering, News' public fetch; a category, a region or a source tier is a data file. The homes hunt follows on
   the same engine. The plan: [docs/tasks/v1.2-shopping.md](tasks/v1.2-shopping.md).
+
+### v1.3 · Shopping wide (my yes 2026-11-29; built and reviewed, the live run next)
+
+- A want's list covers the price tiers: kestrel searches the best, premium, best-value and cheap picks, reads twelve
+  review pages and lists up to twelve products in price bands, against the list's middle price. The page shows Best
+  overall, Premium, Best value, Best cheap and the rest. A product with no Canadian price is placed by its US list
+  price, and says so.
+- Any item: where nobody tests a kind (clothes, furniture), the list is editors' picks from the editors kestrel lists,
+  and says so. A brand in my words puts its own pieces first, read on its own store, which kestrel finds through
+  Wikidata (the one new outside source); the other brands follow in bands around its prices. A kind nobody covers
+  ends with words that say what to try. The plan: [docs/tasks/v1.3-shopping-wide.md](tasks/v1.3-shopping-wide.md).
 
 ## The structure
 

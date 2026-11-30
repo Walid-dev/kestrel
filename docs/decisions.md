@@ -5,6 +5,53 @@ technical; the plan and the runbook carry the detail.
 
 ## Decided
 
+- **2026-11-29 · Shopping lists cover price tiers (v1.3, step 1).** The compare asks for the best picks and then
+  `best premium|value|cheap <words>`: 9 searches at most, 32 a run. It reads 12 review pages: 6 from the best searches,
+  2 per tier, and a short part passes its room on. Each product gets a band against the candidates' median price:
+  cheap at 3/4 or under, premium at 4/3 or over. The budget is left aside there, because it only gates. The region's
+  prices set the bands when 3 or more candidates have one, else the reviews' US list prices, and the label says so. A
+  list holds 12 (`LIST`), each band keeps its best two, Premium (70% of the top score) and Best cheap (60%) are their
+  bands' best and may go to the best overall, and Best value never goes to the cheap band. The page shows Best overall,
+  Premium, Best value, Best cheap and the rest. Tier words are protected phrases in the scrub, never product words.
+  Reverses v1.2's short list and 2026-11-26's "Budget and Premium need the region's currency". Rejected: the budget
+  as the band middle (it moved the eval's labels); an exchange rate.
+- **2026-11-29 · Any item: editors' picks where nobody tests, a named brand's own pieces first (v1.3, step 2).**
+  `sources.json` gains tier E, editors, with the kinds each covers. A list is tested when 3 or more products have a
+  tier A or B source. Otherwise it is editors' picks, ranked by independent picks (a publisher's family counts once).
+  Its labels need two picks and a clear lead, it has no Best value and no question, and the page says "Editors'
+  picks, not tested". A kind nobody covers ends done, with words that say what to try. A run that reads no page still
+  fails and keeps the last list. Brand mode applies only when my words hold the brand ("The" and "Inc." folded away).
+  The brand is left out of the search words. Up to 4 pieces are read on its verified store, pinned first and kept out
+  of the ranking, and their prices are the band middle. The ranked part keeps at least 6 places. A criterion's value
+  comes only from a tier that may bring a product: A and B, and E on an editors' list. Before, a forum's numbers could
+  rank tested products. A store page's rating and material are shown, never ranked. Shopify's product JSON and cart
+  are asked under the page's region path. A store the region file only links to stays a link, however the brand's
+  store was found. Prompts v3. Rejected: tested lists only (a clothing want failed with an error); store pages
+  bringing products in outside brand mode.
+- **2026-11-29 · Wikidata finds a brand's official websites: the one new outside source (my yes).** Requests use a
+  plain fetch on its fixed API address. They never use `fetchPublic`, whose address check sends a HEAD first that
+  would count against Wikidata's limit. They carry a generic User-Agent with no contact, refuse redirects, go one at a
+  time 7 s apart, and stop after a 429 until its Retry-After. Only the brand's name is sent, scrubbed. No lookup runs when `shopping.read` is off, and only the full
+  run looks up (8 brands at most). The website comes from P856, never a deprecated or ended one, the region's first:
+  marked for Canada, then a .ca host, then a /ca/ path. A second item with the same label joins only as the same maker.
+  A social profile or a marketplace shop is no store. A redirect or an en-CA link joins the set only on a host with the
+  brand's letters. A page whose redirects end outside the set gives nothing. Answers are kept per region and brand
+  (`brand_sites`) for 90 days, failures never. The region file's checked stores always win. Rejected: guessing domains;
+  the Public Suffix List (a package).
+- **2026-11-29 · The public reader names itself on its address check too.** `publicUrl`'s HEAD went out with
+  Node's default User-Agent, "node", before every page kestrel reads itself, so each site first saw an unnamed client.
+  The HEAD and the GET now carry the same reader's User-Agent.
+- **2026-11-29 · v1.3 lands on main as one squashed commit.** The branch's history carried a real want's words, which
+  the guard can't know. The steps' detail stays in the plan's "Built" paragraphs.
+- **2026-11-29 · Update this lesson.** A lesson that teaches the field gets an Update. Prepared answers and the
+  Personal group never do. kestrel searches four ways, built and checked in code from the title and terms only:
+  latest version and year, what's new, news and year, official documentation. It reads up to 5 pages. The careful
+  model (`learn-update`, prompt v2) proposes line changes, each tied to a page actually read. Code places them on a
+  copy checked with `LessonBody`, only on lines the prompt showed, and whole: a text too long for its line is refused,
+  never cut. A word keeps its term, because the next update searches with the terms. Approve writes only if the
+  lesson is unchanged since the proposal, and keeps the replaced body (`lesson_versions`, migration 032). Restore keeps
+  the current body too. Notes' diff became the shared `web/src/ui/diff.tsx`. Rejected: searching with the lesson's
+  examples (they can be personal); an editor for lessons (the change comes with its sources, or not at all).
 - **2026-11-28 · Chat on another computer: dsh's local door only on the Mac itself.** A link's `desktop` address
   (dsh's door at 127.0.0.1) answers only on the Mac that runs dsh, so a second computer with a mouse opened an
   address that pointed at itself. `/api/links` now tells which computer asked: Tailscale Serve passes the visitor's
