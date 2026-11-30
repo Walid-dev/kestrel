@@ -157,6 +157,10 @@ reading width is 720.
   head out (`bar={false}`) when its page shows `Downloads` itself, in a card's actions (a Writing try: one card for
   the try, the document under it); the menu opens under its button, right edges lined up, or left edges near the
   screen's left. A control that floats over a document (Notes' Note button) is a soft accent, never filled.
+- `Diff` (`web/src/ui/diff.tsx`) — a change before it is kept, as code diffs read: the line out in red after a minus,
+  the line in green after a plus, context in ink, on the sunk ground (`.diff`, an inner block inside the change's card).
+  Notes' review shows each change the model placed with it; a lesson's update each line it would change, and a new
+  line under the one it follows.
 - `Page` and `PageHead` (`web/src/ui/page.tsx`) — every page's head: `title`, `eyebrow`, `app`, `line`, `actions`,
   `back` (`{ to, label }`), `sticky`, `width` (`wide`, or `reading`: 720 at most), `titleAs`. Every page has an
   eyebrow, tinted by `app` in its app's colour (the head's one accent). A top page's eyebrow names what the app holds,

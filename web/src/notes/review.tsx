@@ -4,19 +4,12 @@
 // took the model a while. In the app's one box (ui/dialog.tsx), wide, its title and Save held in view on a tall
 // screen while the changes scroll between them. What I dropped lives with the page, not the box: a tap outside, Esc
 // or Back closes the box, and opening it again shows my picks as I left them.
-import { type DiffRow, diffRows } from "../../../src/shared/diff.ts";
 import type { Draft, DraftDocumentResult } from "../../../src/shared/notes.ts";
 import { useConfirm } from "../ui/confirm.tsx";
 import { Dialog } from "../ui/dialog.tsx";
+import { Diff } from "../ui/diff.tsx";
 import { Seg } from "../ui/seg.tsx";
 import { sentence, shortPath } from "./parts.tsx";
-
-const ROW: Record<DiffRow["kind"], { mark: string; look: string }> = {
-  same: { mark: " ", look: "" },
-  del: { mark: "−", look: "bg-del-soft text-red" },
-  add: { mark: "+", look: "bg-add-soft text-green" },
-  skip: { mark: "⋯", look: "text-muted" },
-};
 
 // the kept changes on the text the draft was made from, back to front so earlier places stay true (as the server's
 // apply in src/domain/notes/place.ts, which the web may not import)
@@ -25,20 +18,6 @@ function applyKept(text: string, placed: DraftDocumentResult["placed"]): string 
   for (const p of [...placed].sort((a, b) => b.at - a.at))
     out = out.slice(0, p.at) + p.change.replace + out.slice(p.at + p.change.find.length);
   return out;
-}
-
-function Diff({ old, now }: { old: string; now: string }) {
-  return (
-    <div className="note-diff">
-      {diffRows(old, now).map((row, i) => (
-        // biome-ignore lint/suspicious/noArrayIndexKey: display-only rows that never reorder
-        <div key={i} className={`flex gap-2 px-3 ${ROW[row.kind].look}`}>
-          <span className="font-mono w-3 shrink-0 select-none text-right">{ROW[row.kind].mark}</span>
-          <span className="min-w-0 whitespace-pre-wrap break-words">{row.text || " "}</span>
-        </div>
-      ))}
-    </div>
-  );
 }
 
 const plural = (n: number, one: string) => (n === 1 ? `1 ${one}` : `${n} ${one}s`);

@@ -45,6 +45,7 @@ test("the settings answer until a pick is made; the pick wins and survives a reo
       ["research-ask", "careful-model"], // its questions first: the research's own model, no swap between them
       ["quiz", "careful-model"],
       ["quiz-explain", "fast-model"], // written while I answer: the fast model
+      ["learn-update", "careful-model"], // a lesson brought up to date: written with care, never while I wait
       ["letter", "careful-model"],
       ["news-pick", "careful-model"], // the morning news, written while I sleep: the careful model for both steps
       ["news-write", "careful-model"],

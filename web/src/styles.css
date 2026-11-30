@@ -5049,8 +5049,9 @@ body:has(.paper-view) {
   font: 400 var(--text-detail) / var(--text-detail--line-height) var(--sans);
   color: var(--text);
 }
-/* a change's diff is a block inside the change's card (as .inner: sunk, no edge of its own) */
-.note-diff {
+/* a change's diff (Diff, web/src/ui/diff.tsx) is a block inside the change's card (as .inner: sunk, no edge of its
+   own): Notes' review, a lesson's update */
+.diff {
   overflow-x: auto;
   padding-block: 8px;
   border-radius: 8px;
@@ -5058,7 +5059,7 @@ body:has(.paper-view) {
   font: 400 var(--text-small) / var(--text-small--line-height) var(--sans);
 }
 /* a dropped change stays in its place, faded, so Keep brings it back */
-.note-change[data-dropped="true"] > .note-diff {
+.note-change[data-dropped="true"] > .diff {
   opacity: 0.45;
 }
 /* the review's head (the title, the ✕) and foot (Discard, Save) stay in reach while the changes scroll between

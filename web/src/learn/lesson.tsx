@@ -2,7 +2,8 @@
 // lede, then the blocks — entries, examples, diagrams, checks. A lesson to say follows the old Learn's method: review
 // from memory first when it is due, then "Say it" (tap a line to hear it, Listen, Slow, Record me), what it means,
 // the example and the words, and an honest grade at the end. Listen reads the whole page in the computer's voice, and
-// its bar stays on top while the page scrolls.
+// its bar stays on top while the page scrolls. At the foot, a lesson that teaches the field can be updated from what
+// changed on the web (update.tsx); an update that waits for me shows in the head's line too.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router";
@@ -13,6 +14,7 @@ import { EmptyState } from "../ui/empty.tsx";
 import { Page } from "../ui/page.tsx";
 import type { Tone } from "../ui/pills.tsx";
 import { block, heard, lines, type Say } from "./blocks.tsx";
+import { LessonUpdate, useLessonUpdate } from "./update.tsx";
 import { type Spoken, useReader } from "./voice.ts";
 
 type Body = {
@@ -34,6 +36,7 @@ type Lesson = {
   state: "due" | "new" | "learning" | "known";
   packName: string;
   area: "learn" | "interview";
+  mine: boolean; // my prepared answers and my own packs: they stay off the web, so no Update
 };
 // a lesson's four states, each with its name and its one colour, the same on every chip and in the progress bar:
 // the one to act on today stands out, a new one stays quiet
@@ -151,6 +154,7 @@ export function LearnLesson() {
     },
     enabled: Boolean(lesson.data),
   });
+  const update = useLessonUpdate(id, lesson.data ? !lesson.data.mine : false);
   const grade = useMutation({
     mutationFn: async (g: "again" | "good") => {
       const res = await fetch("/api/learn/grade", {
@@ -365,8 +369,22 @@ export function LearnLesson() {
       app={L.area === "interview" ? "Interview prep" : "Learn"}
       eyebrow={[b.part, b.eyebrow].filter(Boolean).join(" · ") || titled(L.packName) || undefined}
       title={title}
-      // the state sits under the title, not in the bar: on a phone the bar keeps its room for the back link's name
-      line={<span className={`chip chip-caps tone-${state.tone}`}>{state.label}</span>}
+      // the state sits under the title, not in the bar: on a phone the bar keeps its room for the back link's name. An
+      // update at work or waiting for me says so beside it, since its card is at the foot of a long lesson
+      line={
+        <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span className={`chip chip-caps tone-${state.tone}`}>{state.label}</span>
+          {update.data?.state === "running" && (
+            <span className="inline-flex items-center gap-2">
+              <span className="dot tone-green pulse" aria-hidden="true" />
+              Updating from the web
+            </span>
+          )}
+          {update.data?.state === "ready" && update.data.proposal?.verdict === "update" && (
+            <span className="chip chip-caps tone-pink">Update waits below</span>
+          )}
+        </span>
+      }
     >
       {lede && <p className="m-0 text-read text-ink">{lede}</p>}
       {body}
@@ -410,6 +428,8 @@ export function LearnLesson() {
           "What do people often get wrong here?",
         ]}
       />
+      {/* the rare action at the foot: what changed on the web, proposed with its sources; never on a lesson of mine */}
+      {!L.mine && <LessonUpdate id={L.id} pack={L.pack} />}
       <nav className="flex gap-2" aria-label="The pack's lessons">
         {at > 0 && (
           <Link to={`/learn/lesson/${encodeURIComponent(sibs[at - 1].id)}`} className="btn btn-quiet max-w-[48%]">
