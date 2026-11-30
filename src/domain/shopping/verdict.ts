@@ -149,6 +149,8 @@ const groupWords = (groups: string[]): Set<string> =>
       .map((w) => w.replace(/s$/, "")),
   );
 const meets = (have: string[], asked: Set<string>) => [...groupWords(have)].some((w) => asked.has(w));
+// whether a host's or a store's groups meet a kind's, by their words, plural s aside
+export const meetsGroups = (have: string[], groups: string[]): boolean => meets(have, groupWords(groups));
 
 // the region's stores for a kind of product: those in its groups; every store when no group meets one, so a want is
 // never left with nowhere to look
@@ -158,9 +160,19 @@ export const storesFor = (region: Pick<Region, "stores">, groups: string[]): Sto
   return sell.length ? sell : region.stores;
 };
 
-// the groups the region's stores sell in, for a drafted kind to pick from
-export const groupsOf = (region: Pick<Region, "stores">): string[] =>
-  [...new Set(region.stores.flatMap((s) => s.groups))].sort();
+// the groups a drafted kind picks from: the region's stores' (one or more of them first), then the editors' and the
+// testers' groups no store has (bags, beauty), so a kind with an editors' group alone still meets its stores
+export const groupsOf = (
+  region: Pick<Region, "stores">,
+  hosts: { groups?: string[] }[] = [],
+): { stores: string[]; editors: string[] } => {
+  const stores = [...new Set(region.stores.flatMap((s) => s.groups))].sort();
+  const have = groupWords(stores);
+  const editors = [...new Set(hosts.flatMap((h) => h.groups ?? []))]
+    .filter((g) => ![...groupWords([g])].every((w) => have.has(w)))
+    .sort();
+  return { stores, editors };
+};
 
 // the outside price histories for a product, by its words
 export const historyLinks = (region: Pick<Region, "linkTools">, groups: string[], words: string) =>

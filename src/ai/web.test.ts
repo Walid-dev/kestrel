@@ -1,11 +1,11 @@
 // The web search tries once more after a refusal, two empty answers are empty, and one refused both times says it
-// failed; the page reader opens public addresses only, after resolving and through redirects. A made-up door on this
-// computer, made-up names and addresses.
+// failed; the page reader opens public addresses only, after resolving and through redirects, and its HEAD asks with
+// the reader's own User-Agent. A made-up door on this computer, made-up names and addresses.
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { test } from "node:test";
-import { fetchPage, isAdUrl, publicUrl, type Reach, searchWeb, webSearch } from "./web.ts";
+import { fetchPage, fetchPublic, isAdUrl, publicUrl, READER_AGENT, type Reach, searchWeb, webSearch } from "./web.ts";
 
 async function door(answers: { status: number; body: unknown }[]) {
   let calls = 0;
@@ -161,4 +161,27 @@ test("a refused address never reaches the door; a public one goes as its redirec
   } finally {
     d.close();
   }
+});
+
+test("the guard's HEAD asks as the reader that reads the page: its own User-Agent, never Node's default", async () => {
+  const agents: string[] = [];
+  const internet: Reach = {
+    resolve: async () => ["93.184.215.14"],
+    head: async (_url, agent) => {
+      agents.push(agent);
+      return { status: 200, location: null };
+    },
+  };
+  const got = await fetchPublic("https://example.com/page", {
+    agent: "made-up-reader/1.0",
+    net: { reach: internet, fetch: (async () => new Response("a made-up page")) as typeof fetch },
+  });
+  assert.equal(got.ok, true);
+  assert.deepEqual(agents, ["made-up-reader/1.0"]);
+  // with no agent named, the HEAD and the read both go as the plain reader
+  await fetchPublic("https://example.com/feed", {
+    net: { reach: internet, fetch: (async () => new Response("a made-up feed")) as typeof fetch },
+  });
+  await publicUrl("https://example.com/", internet);
+  assert.deepEqual(agents, ["made-up-reader/1.0", READER_AGENT, READER_AGENT]);
 });

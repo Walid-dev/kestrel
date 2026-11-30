@@ -55,7 +55,6 @@ export function needFor(key: string, over: Partial<Need> = {}): Need {
     criteria: c.criteria,
     uses: c.uses,
     searchWords: c.words[0] ?? c.name,
-    listSize: c.listSize,
     tags: c.tags,
     traps: c.traps,
     sources: c.sources,
@@ -876,7 +875,7 @@ test("5. a search result's words give a price only when it is surely the product
   const db = new DatabaseSync(":memory:");
   db.exec("PRAGMA foreign_keys = ON;");
   migrate(db, ":memory:");
-  const phones = needFor("headphones", { listSize: 3 });
+  const phones = needFor("headphones");
   const want = addWant(db, { words: "noise-cancelling headphones", budget: 300 });
   updateWant(db, want, { state: "done", need: phones, job: null });
   const facts = (anc: number, battery: number, calls: number): Record<string, Fact> => ({
@@ -1040,11 +1039,11 @@ test("8. a drafted kind's store groups meet the region's by their words; none me
     [],
     null,
     "CAD",
-    groupsOf(region),
+    groupsOf(region).stores,
   );
   assert.match(
     prompt,
-    /storeGroups: the kinds of store that sell it, from these only: appliances, clothing, computers, /,
+    /storeGroups: the kinds of store that sell it, one or more of these first: appliances, clothing, computers, /,
   );
 });
 

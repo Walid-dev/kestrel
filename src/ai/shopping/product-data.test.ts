@@ -1,29 +1,43 @@
 // The store-page reader on made-up stores, one case per fixture: a JSON-LD sale with its strikethrough price; a
 // Shopify page read through its product JSON in whole cents, its variant by ?variant= or by SKU, its currency from the
-// page or the cart; a Shopify store in another currency refused; meta tags only; a price only in the page's words, read
+// page or the cart, both asked under the page's region path; a Shopify store in another currency refused; meta tags
+// only; a price only in the page's words, read
 // by a stand-in model and checked by code; a page built by script with no data; a challenge, by status and by page;
 // another region's code; a price in another currency. Then the politeness: robots.txt obeyed with its crawl delay, a
-// host that answered 403 rested. No real network: a made-up internet answers from the fixtures.
+// host that answered 403 rested. v1.3: a store page's rating and material from its data; a brand's own page read whole
+// (a ProductGroup's variants one product, a listing none, a page off the brand's official set none). No real network:
+// a made-up internet answers from the fixtures.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { startStandIn } from "../stand-in.ts";
 import type { Reach } from "../web.ts";
-import { askTextPrice, identity, Pacer, type ReadDeps, readStorePage, type Wanted } from "./product-data.ts";
+import {
+  askTextPrice,
+  identity,
+  Pacer,
+  type ReadDeps,
+  readBrandPage,
+  readStorePage,
+  type Wanted,
+} from "./product-data.ts";
 
 const fixture = (name: string) => readFileSync(new URL(`./fixtures/${name}`, import.meta.url), "utf8");
 const REACH: Reach = {
   resolve: async () => ["93.184.215.14"],
   head: async () => ({ status: 200, location: null }),
 };
-// a made-up internet: an address answers its page; robots.txt is missing unless given; anything else is a 404
-function internet(pages: Record<string, { status?: number; body: string }>) {
+// a made-up internet: an address answers its page (or sends the reader on); robots.txt is missing unless given; anything
+// else is a 404
+function internet(pages: Record<string, { status?: number; body: string; location?: string }>) {
   const asked: string[] = [];
   const get = (async (input: string | URL | Request) => {
     const url = String(input);
     asked.push(url);
     const page = pages[url] ?? { status: 404, body: "not here" };
-    return new Response(page.body, { status: page.status ?? 200, headers: { "content-type": "text/html" } });
+    const headers: Record<string, string> = { "content-type": "text/html" };
+    if (page.location) headers.location = page.location;
+    return new Response(page.body, { status: page.status ?? 200, headers });
   }) as typeof fetch;
   return { net: { reach: REACH, fetch: get }, asked };
 }
@@ -91,6 +105,50 @@ test("Shopify: no currency on the page asks the cart; another currency is refuse
   const refused = await readStorePage(usd, R7, deps(u.net));
   assert.deepEqual([refused.read, refused.price], ["unreadable", null]);
   assert.match(refused.why, /USD/);
+});
+
+test("Shopify under a region path: the product JSON and the cart are asked there, from the page the reader ended on", async () => {
+  // a made-up store whose top answers its main market's prices (US) and whose /en-ca/ answers Canada's
+  const top = "https://fen.example/products/merino-crew";
+  const page = "https://fen.example/en-ca/products/merino-crew";
+  const crew = (cents: number) =>
+    JSON.stringify({
+      title: "Fen Merino Crew",
+      vendor: "Fen",
+      variants: [{ id: 1, sku: "FMC1", price: cents, available: true }],
+    });
+  const shopify = (head: string) =>
+    `<html><head><title>Fen Merino Crew</title><script>window.Shopify = {};</script>${head}</head><body><div class="shopify-section"><h1>Fen Merino Crew</h1></div></body></html>`;
+  const market = {
+    "https://fen.example/products/merino-crew.js": { body: crew(12900) },
+    "https://fen.example/en-ca/products/merino-crew.js": { body: crew(17900) },
+    "https://fen.example/cart.js": { body: '{"currency":"USD"}' },
+    "https://fen.example/en-ca/cart.js": { body: '{"currency":"CAD"}' },
+  };
+  // the store reader asked the top's page and was sent to the Canadian one, whose data says CAD
+  const ld =
+    '<script type="application/ld+json">{"@type":"Product","name":"Fen Merino Crew","brand":{"@type":"Brand","name":"Fen"},"mpn":"FMC1","offers":{"@type":"Offer","price":"179.00","priceCurrency":"CAD"}}</script>';
+  const a = internet({ ...market, [top]: { status: 302, body: "", location: page }, [page]: { body: shopify(ld) } });
+  const got = await readStorePage(
+    top,
+    { name: "Fen Merino Crew", brand: "Fen", codes: ["FMC1"], gtin: null },
+    deps(a.net),
+  );
+  assert.deepEqual([got.read, got.method, got.price, got.url], ["ok", "shopify", 17900, page]);
+  // the brand reader, on a theme whose page says no currency: the cart under the same root says it
+  const b = internet({ ...market, [page]: { body: shopify("") } });
+  const piece = await readBrandPage(page, "Fen", { ...deps(b.net), sites: ["fen.example"] });
+  assert.ok(piece.ok, JSON.stringify(piece));
+  assert.deepEqual([piece.piece.price, piece.piece.method], [17900, "shopify"]);
+  // the store's top, which answers another market, was never asked
+  assert.deepEqual(
+    [...a.asked, ...b.asked].filter((u) => u.endsWith(".js")),
+    [
+      "https://fen.example/en-ca/products/merino-crew.js",
+      "https://fen.example/en-ca/products/merino-crew.js",
+      "https://fen.example/en-ca/cart.js",
+    ],
+  );
 });
 
 test("meta tags only: the price and stock from the price tags", async () => {
@@ -245,4 +303,73 @@ test("robots.txt is obeyed and its crawl delay kept; one request per host at a t
   // one robots.txt for both, then each page in its turn, five seconds after the one before
   assert.deepEqual(q.waits, [5000, 5000]);
   assert.equal(plain.asked.filter((u) => u.endsWith("/robots.txt")).length, 1);
+});
+
+const FEN_PAGE = "https://fen.example/ca/en/products/merino-crew";
+const FEN: Wanted = { name: "Fen Merino Crew", brand: "Fen", codes: ["Merino Crew"], gtin: null };
+
+test("a store page's rating and material come from its data; the read says where the page ended", async () => {
+  const { net } = internet({ [FEN_PAGE]: { body: fixture("brand-group.html") } });
+  const got = await readStorePage(FEN_PAGE, FEN, deps(net));
+  // the first in-stock variant's price; the group's rating (out of 5, with its count) and material beside it
+  assert.deepEqual(
+    [got.read, got.method, got.price, got.rating, got.ratings, got.material, got.url],
+    ["ok", "jsonld", 12900, 4.6, 128, "100% merino wool", FEN_PAGE],
+  );
+  // a page with no rating in its data gives none, never a made-up one
+  const a = internet({ "https://store-a.example/p/brisk-r7-c": { body: fixture("jsonld-sale.html") } });
+  const plain = await readStorePage("https://store-a.example/p/brisk-r7-c", R7, deps(a.net));
+  assert.deepEqual([plain.rating, plain.ratings, plain.material], [null, null, ""]);
+});
+
+test("a brand's page gives its own product, a ProductGroup's variants as one; never a listing's", async () => {
+  const listing = "https://fen.example/ca/en/collections/sweaters";
+  const { net, asked } = internet({
+    [FEN_PAGE]: { body: fixture("brand-group.html") },
+    [listing]: { body: fixture("brand-listing.html") },
+  });
+  const own = { ...deps(net), sites: ["fen.example"] };
+  const got = await readBrandPage(FEN_PAGE, "Fen", own);
+  assert.ok(got.ok, JSON.stringify(got));
+  // the group's name, and its lowest price in stock: the sold-out C$99 variant never sets it
+  assert.deepEqual(
+    [got.piece.name, got.piece.price, got.piece.stock, got.piece.method, got.piece.rating, got.piece.material],
+    ["Fen Merino Crew", 11900, "in", "jsonld", 4.6, "100% merino wool"],
+  );
+  // three products that aren't one group's variants are a listing: none of them is kept
+  const several = await readBrandPage(listing, "Fen", own);
+  assert.deepEqual(several, {
+    ok: false,
+    read: "unreadable",
+    why: "the page lists several products: kestrel reads one product's page",
+  });
+  // a page that never names the brand is no piece of it
+  const other = await readBrandPage(FEN_PAGE, "Brisk", own);
+  assert.deepEqual([other.ok, !other.ok && other.read], [false, "mismatch"]);
+  assert.equal(asked.filter((u) => u === listing).length, 1);
+});
+
+test("a page whose redirects leave the brand's official set gives none, from the brand reader and the store reader", async () => {
+  const moved = "https://fen.example/ca/en/products/old-crew";
+  const asked: string[] = [];
+  const get = (async (input: string | URL | Request) => {
+    const url = String(input);
+    asked.push(url);
+    if (url === moved)
+      return new Response("", { status: 301, headers: { location: "https://fen-outlet.example/p/merino-crew" } });
+    if (url === "https://fen-outlet.example/p/merino-crew") return new Response(fixture("brand-group.html"));
+    return new Response("not here", { status: 404 });
+  }) as typeof fetch;
+  const net = { reach: REACH, fetch: get };
+  const brand = await readBrandPage(moved, "Fen", { ...deps(net), sites: ["fen.example"] });
+  assert.deepEqual(brand, {
+    ok: false,
+    read: "mismatch",
+    why: "the page's redirects end outside the brand's own site",
+  });
+  const store = await readStorePage(moved, FEN, { ...deps(net), sites: ["fen.example"] });
+  assert.deepEqual([store.read, store.price], ["mismatch", null]);
+  // with no official set (a store the region file lists), the same page is read where it ended
+  const listed = await readStorePage(moved, FEN, deps(net));
+  assert.deepEqual([listed.read, listed.price, listed.url], ["ok", 12900, "https://fen-outlet.example/p/merino-crew"]);
 });

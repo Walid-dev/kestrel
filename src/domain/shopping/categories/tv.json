@@ -3,7 +3,6 @@
   "name": "TV",
   "words": ["tv", "television", "oled", "qled", "smart tv"],
   "refreshMonths": 12,
-  "listSize": 8,
   "criteria": [
     {
       "key": "picture",

@@ -3,7 +3,6 @@
   "name": "Winter boots",
   "words": ["winter boots", "snow boots", "winter boot", "insulated boots"],
   "refreshMonths": 12,
-  "listSize": 6,
   "criteria": [
     {
       "key": "warmth",

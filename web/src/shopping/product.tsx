@@ -1,5 +1,6 @@
 // A product's sheet: the wide Dialog, its name kept on top with the ✕ while it scrolls. First its labels, the model
-// sold here and its price; the reasons, each with its sources as quiet links, the trade-off against the best overall,
+// sold here, its price and where that price sits for its kind (its band, and the review's list price that placed it
+// when mine is unknown); the reasons, each with its sources as quiet links, the trade-off against the best overall,
 // who it's not for; the deal (its word as the chip, its line, the price over time as a small line with the regular
 // price dashed and my target, the stores' policies, the outside price histories), and the readings under it; the
 // offers on the shared list with the offer kind, then the stores that hold no price, each saying why (blocked, a link,
@@ -31,6 +32,8 @@ import { Seg } from "../ui/seg.tsx";
 import { Star } from "../ui/star.tsx";
 import {
   agoWords,
+  BAND_WORDS,
+  besideWords,
   day,
   doors,
   MARK,
@@ -226,7 +229,7 @@ export function ProductSheet({ id, v, onClose }: { id: string; v: WantView; onCl
         )}
         <div className="grid gap-2">
           <div className="flex flex-wrap items-center gap-2">
-            <LabelChips labels={p.labels} thin={p.evidence.thin} />
+            <LabelChips labels={p.labels} thin={v.basis === "tested" && p.evidence.thin} />
             {p.status !== "open" && (
               <span className={`chip chip-caps tone-${MARK[p.status].tone}`}>{MARK[p.status].label}</span>
             )}
@@ -250,6 +253,13 @@ export function ProductSheet({ id, v, onClose }: { id: string; v: WantView; onCl
             )}
             {p.models.length > 1 && <> · also sold as {p.models.slice(1).join(", ")}</>}
           </p>
+          {/* where its price sits for its kind, and the review's list price that placed it when mine is unknown */}
+          {p.band && (
+            <p className="m-0 text-detail text-muted">
+              {BAND_WORDS[p.band]}
+              {p.bandNote && <> · {p.bandNote}</>}
+            </p>
+          )}
         </div>
 
         {(p.words.why.length > 0 || p.words.tradeoff || p.words.notFor) && (
@@ -745,6 +755,7 @@ function OfferList({ offers, currency }: { offers: OfferView[]; currency: string
               )}{" "}
               · checked {agoWords(o.seen)}
             </p>
+            {besideWords(o) && <p className="m-0 text-small">{sentence(besideWords(o))}</p>}
             {o.method === "text" && (
               <p className="m-0 text-small">
                 From the page's words: <q className="text-ink">{o.words}</q>

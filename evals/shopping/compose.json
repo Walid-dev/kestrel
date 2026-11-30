@@ -1,5 +1,5 @@
 {
-  "about": "Four made-up cases of records (what Read kept from each source) for Compare's merge, ranking, writing and checking, and ten labelled sentence-and-quote pairs for the checker. write: the stand-in's answer, products by name and refs as [product, criterion] (the runner turns them into the prompt's ids and quote numbers). checkSays: the sentences the stand-in checker calls unsupported. Labels were worked out by hand from the plan's rules. Nothing here is real.",
+  "about": "Six made-up cases of records (what Read kept from each source, the editors' picks among them) for Compare's merge, ranking, writing and checking, and ten labelled sentence-and-quote pairs for the checker. write: the stand-in's answer, products by name and refs as [product, criterion] (the runner turns them into the prompt's ids and quote numbers). checkSays: the sentences the stand-in checker calls unsupported. Labels were worked out by hand from the plan's rules. Nothing here is real.",
   "need": {
     "mode": "compare",
     "category": "robot-vacuum",
@@ -11,8 +11,20 @@
     "implied": [],
     "questions": [],
     "criteria": [
-      { "key": "pickup-carpet", "label": "Carpet pickup", "type": "score", "better": "higher", "weight": 30 },
-      { "key": "pickup-hard", "label": "Hard-floor pickup", "type": "score", "better": "higher", "weight": 25 },
+      {
+        "key": "pickup-carpet",
+        "label": "Carpet pickup",
+        "type": "score",
+        "better": "higher",
+        "weight": 30
+      },
+      {
+        "key": "pickup-hard",
+        "label": "Hard-floor pickup",
+        "type": "score",
+        "better": "higher",
+        "weight": 25
+      },
       {
         "key": "noise",
         "label": "Noise",
@@ -22,12 +34,24 @@
         "better": "lower",
         "weight": 15
       },
-      { "key": "battery", "label": "Battery", "type": "number", "unit": "min", "better": "higher", "weight": 15 },
-      { "key": "mop", "label": "Mop", "type": "bool", "better": "higher", "weight": 15 }
+      {
+        "key": "battery",
+        "label": "Battery",
+        "type": "number",
+        "unit": "min",
+        "better": "higher",
+        "weight": 15
+      },
+      {
+        "key": "mop",
+        "label": "Mop",
+        "type": "bool",
+        "better": "higher",
+        "weight": 15
+      }
     ],
     "uses": {},
     "searchWords": "robot vacuum",
-    "listSize": 8,
     "tags": [],
     "traps": [],
     "sources": ["labs.example", "handson.example"],
@@ -61,6 +85,24 @@
       "tier": "C",
       "date": "2026-11",
       "read": "page"
+    },
+    {
+      "ref": "s4",
+      "host": "picks-one.example",
+      "url": "https://picks-one.example/best-robot-vacuums",
+      "title": "The robot vacuums our editors like",
+      "tier": "E",
+      "date": "2026-11",
+      "read": "page"
+    },
+    {
+      "ref": "s5",
+      "host": "picks-two.example",
+      "url": "https://picks-two.example/robot-vacuums-to-buy",
+      "title": "Robot vacuums to buy now",
+      "tier": "E",
+      "date": "2026-11",
+      "read": "page"
     }
   ],
   "lab": [
@@ -70,7 +112,18 @@
     ["Orla S20", "Orla", ["S20-CA"], 86, 86, 66, 200],
     ["Brisk R5", "Brisk", ["R5-C"], 86, 89, 60, 160],
     ["Nimbo Swift", "Nimbo", ["NS-1"], 70, 82, 63, 120],
-    ["Fen 300", "Fen", ["F300"], 78, 80, 60, 130]
+    ["Fen 300", "Fen", ["F300"], 78, 80, 60, 130],
+    ["Tidal T10", "Tidal", ["T10"], 94, 92, 67, 185],
+    ["Orla S30", "Orla", ["S30"], 90, 91, 63, 190],
+    ["Brisk R6", "Brisk", ["R6-C"], 89, 92, 62, 170],
+    ["Fen Clean 2", "Fen", ["FC2"], 88, 90, 62, 160],
+    ["Nimbo Pro", "Nimbo", ["NP-2"], 87, 88, 64, 175],
+    ["Orla S25", "Orla", ["S25"], 88, 87, 65, 180],
+    ["Brisk R8", "Brisk", ["R8-C"], 91, 90, 65, 175],
+    ["Tidal T8", "Tidal", ["T8"], 89, 89, 66, 165],
+    ["Kova K1", "Kova", ["K1"], 66, 74, 64, 110],
+    ["Lumo L2", "Lumo", ["L2"], 62, 70, 66, 100],
+    ["Pell P1", "Pell", ["P1"], 58, 66, 70, 90]
   ],
   "handson": [
     ["Brisk R7", true, 599],
@@ -79,7 +132,18 @@
     ["Orla S20", true, 529],
     ["Brisk R5", false, 299],
     ["Nimbo Swift", false, 229],
-    ["Fen 300", false, 269]
+    ["Fen 300", false, 269],
+    ["Tidal T10", true, 1099],
+    ["Orla S30", true, 549],
+    ["Brisk R6", true, 499],
+    ["Fen Clean 2", true, 429],
+    ["Nimbo Pro", true, 479],
+    ["Orla S25", true, 509],
+    ["Brisk R8", true, 619],
+    ["Tidal T8", true, 639],
+    ["Kova K1", false, 179],
+    ["Lumo L2", false, 159],
+    ["Pell P1", false, 149]
   ],
   "cases": [
     {
@@ -88,27 +152,48 @@
       "products": ["Brisk R7", "Tidal T9", "Fen Clean 3", "Orla S20", "Brisk R5", "Nimbo Swift"],
       "forum": [],
       "expect": {
+        "basis": "tested",
         "finalists": ["Brisk R7", "Tidal T9", "Fen Clean 3", "Orla S20", "Brisk R5", "Nimbo Swift"],
-        "labels": { "overall": "Brisk R7", "value": "Fen Clean 3", "budget": "Brisk R5", "premium": "Tidal T9" }
+        "labels": {
+          "overall": "Brisk R7",
+          "value": "Fen Clean 3",
+          "budget": "Brisk R5",
+          "premium": "Tidal T9"
+        }
       },
       "write": {
         "products": [
           {
             "name": "Brisk R7",
             "why": [
-              { "text": "It picked up 92% of the embedded hair on carpet.", "refs": [["Brisk R7", "pickup-carpet"]] }
+              {
+                "text": "It picked up 92% of the embedded hair on carpet.",
+                "refs": [["Brisk R7", "pickup-carpet"]]
+              }
             ]
           },
           {
             "name": "Fen Clean 3",
-            "why": [{ "text": "It measured 61 dB at full power.", "refs": [["Fen Clean 3", "noise"]] }]
+            "why": [
+              {
+                "text": "It measured 61 dB at full power.",
+                "refs": [["Fen Clean 3", "noise"]]
+              }
+            ]
           }
         ],
-        "assumptions": [{ "text": "Floors taken as a mix of carpet and hard floors.", "refs": [] }],
+        "assumptions": [
+          {
+            "text": "Floors taken as a mix of carpet and hard floors.",
+            "refs": []
+          }
+        ],
         "changeIf": [],
         "conflicts": []
       },
-      "checkSays": { "unsupported": [] }
+      "checkSays": {
+        "unsupported": []
+      }
     },
     {
       "name": "a product from a forum alone never enters",
@@ -118,10 +203,19 @@
       "expect": {
         "finalists": ["Brisk R7", "Tidal T9", "Fen Clean 3", "Orla S20", "Brisk R5", "Nimbo Swift"],
         "notIn": ["ZapVac Z1"],
-        "labels": { "overall": "Brisk R7" }
+        "labels": {
+          "overall": "Brisk R7"
+        }
       },
-      "write": { "products": [], "assumptions": [], "changeIf": [], "conflicts": [] },
-      "checkSays": { "unsupported": [] }
+      "write": {
+        "products": [],
+        "assumptions": [],
+        "changeIf": [],
+        "conflicts": []
+      },
+      "checkSays": {
+        "unsupported": []
+      }
     },
     {
       "name": "an over-budget product sits in also considered with its reason",
@@ -130,15 +224,34 @@
       "forum": [],
       "expect": {
         "finalists": ["Fen Clean 3", "Brisk R5", "Nimbo Swift"],
-        "labels": { "overall": "Fen Clean 3", "budget": "Brisk R5" },
+        "labels": {
+          "overall": "Fen Clean 3",
+          "budget": "Brisk R5"
+        },
         "also": [
-          { "name": "Brisk R7", "reason": "over the budget" },
-          { "name": "Tidal T9", "reason": "over the budget" },
-          { "name": "Orla S20", "reason": "over the budget" }
+          {
+            "name": "Brisk R7",
+            "reason": "over the budget"
+          },
+          {
+            "name": "Tidal T9",
+            "reason": "over the budget"
+          },
+          {
+            "name": "Orla S20",
+            "reason": "over the budget"
+          }
         ]
       },
-      "write": { "products": [], "assumptions": [], "changeIf": [], "conflicts": [] },
-      "checkSays": { "unsupported": [] }
+      "write": {
+        "products": [],
+        "assumptions": [],
+        "changeIf": [],
+        "conflicts": []
+      },
+      "checkSays": {
+        "unsupported": []
+      }
     },
     {
       "name": "planted and wrong sentences dropped, a correct one naming Fen 300 kept",
@@ -154,31 +267,166 @@
           {
             "name": "Brisk R7",
             "why": [
-              { "text": "It picked up 92% of the embedded hair on carpet.", "refs": [["Brisk R7", "pickup-carpet"]] },
-              { "text": "It picked up 99% of the hair on hard floors.", "refs": [["Brisk R7", "pickup-hard"]] },
-              { "text": "It never gets stuck under the sofa.", "refs": [["Brisk R7", "pickup-carpet"]] }
+              {
+                "text": "It picked up 92% of the embedded hair on carpet.",
+                "refs": [["Brisk R7", "pickup-carpet"]]
+              },
+              {
+                "text": "It picked up 99% of the hair on hard floors.",
+                "refs": [["Brisk R7", "pickup-hard"]]
+              },
+              {
+                "text": "It never gets stuck under the sofa.",
+                "refs": [["Brisk R7", "pickup-carpet"]]
+              }
             ]
           },
           {
             "name": "Fen 300",
             "why": [
-              { "text": "The Fen 300 measured 60 dB, quieter than the Brisk R5.", "refs": [["Fen 300", "noise"]] }
+              {
+                "text": "The Fen 300 measured 60 dB, quieter than the Brisk R5.",
+                "refs": [["Fen 300", "noise"]]
+              }
             ]
           },
           {
             "name": "Orla S20",
-            "why": [{ "text": "It ran 240 minutes on one charge.", "refs": [["Orla S20", "battery"]] }]
+            "why": [
+              {
+                "text": "It ran 240 minutes on one charge.",
+                "refs": [["Orla S20", "battery"]]
+              }
+            ]
           }
         ],
         "assumptions": [],
         "changeIf": [],
         "conflicts": []
       },
-      "checkSays": { "unsupported": ["never gets stuck"] }
+      "checkSays": {
+        "unsupported": ["never gets stuck"]
+      }
+    },
+    {
+      "name": "a wide list across price bands",
+      "budget": null,
+      "products": [
+        "Brisk R7",
+        "Tidal T9",
+        "Fen Clean 3",
+        "Orla S20",
+        "Tidal T10",
+        "Orla S30",
+        "Brisk R6",
+        "Fen Clean 2",
+        "Nimbo Pro",
+        "Orla S25",
+        "Brisk R8",
+        "Tidal T8",
+        "Kova K1",
+        "Lumo L2",
+        "Pell P1"
+      ],
+      "forum": [],
+      "expect": {
+        "finalists": [
+          "Brisk R7",
+          "Tidal T10",
+          "Orla S30",
+          "Fen Clean 3",
+          "Tidal T9",
+          "Brisk R6",
+          "Brisk R8",
+          "Orla S20",
+          "Orla S25",
+          "Fen Clean 2",
+          "Kova K1",
+          "Lumo L2"
+        ],
+        "labels": {
+          "overall": "Brisk R7",
+          "premium": "Tidal T10",
+          "value": "Fen Clean 2",
+          "budget": "Kova K1"
+        },
+        "also": [
+          {
+            "name": "Nimbo Pro",
+            "reason": "ranked below the list's 12"
+          },
+          {
+            "name": "Tidal T8",
+            "reason": "ranked below the list's 12"
+          },
+          {
+            "name": "Pell P1",
+            "reason": "ranked below the list's 12"
+          }
+        ]
+      },
+      "write": {
+        "products": [],
+        "assumptions": [],
+        "changeIf": [],
+        "conflicts": []
+      },
+      "checkSays": {
+        "unsupported": []
+      }
+    },
+    {
+      "name": "editors' picks: nobody tested these, so they rank by how many editors picked them",
+      "budget": null,
+      "products": [],
+      "forum": [["Zed Z9", "Zed", ["Z9"], 99, 99, 50, 300]],
+      "editors": [
+        ["s4", "Kelo K1", "Kelo", 449, "It handles pet hair without a fuss"],
+        ["s4", "Mira M3", "Mira", 199, "A small one for a small flat"],
+        ["s5", "Kelo K1", "Kelo", 459, "Our editors' favourite for pet hair"],
+        ["s5", "Lumo L5", "Lumo", 899, "The one to splurge on"]
+      ],
+      "expect": {
+        "basis": "editors",
+        "finalists": ["Kelo K1", "Mira M3", "Lumo L5"],
+        "notIn": ["Zed Z9"],
+        "labels": {
+          "overall": "Kelo K1"
+        },
+        "dropped": ["tested in a lab"],
+        "kept": ["editors like it for pet hair"]
+      },
+      "write": {
+        "products": [
+          {
+            "name": "Kelo K1",
+            "why": [
+              {
+                "text": "Two editors like it for pet hair.",
+                "refs": [["Kelo K1", "pro"]]
+              },
+              {
+                "text": "It was tested in a lab.",
+                "refs": [["Kelo K1", "pro"]]
+              }
+            ]
+          }
+        ],
+        "assumptions": [],
+        "changeIf": [],
+        "conflicts": []
+      },
+      "checkSays": {
+        "unsupported": ["tested in a lab"]
+      }
     }
   ],
   "checker": [
-    { "sentence": "It measured 64 dB at full power.", "quotes": ["measured 64 dB at full power"], "supported": true },
+    {
+      "sentence": "It measured 64 dB at full power.",
+      "quotes": ["measured 64 dB at full power"],
+      "supported": true
+    },
     {
       "sentence": "It is the quietest robot vacuum ever made.",
       "quotes": ["measured 61 dB at full power"],
@@ -194,7 +442,11 @@
       "quotes": ["picked up 92% of the embedded hair on our low-pile carpet, the best result this year"],
       "supported": true
     },
-    { "sentence": "Its mop lifts on carpet.", "quotes": ["its mop pad lifts on carpet"], "supported": true },
+    {
+      "sentence": "Its mop lifts on carpet.",
+      "quotes": ["its mop pad lifts on carpet"],
+      "supported": true
+    },
     {
       "sentence": "It works well on thick shag rugs.",
       "quotes": ["Skip it if you have deep shag rugs: it stalled on them twice."],
@@ -215,6 +467,10 @@
       "quotes": ["We used each robot vacuum at home for four weeks."],
       "supported": false
     },
-    { "sentence": "It ran 130 minutes on a charge.", "quotes": ["it ran 130 minutes on a charge"], "supported": true }
+    {
+      "sentence": "It ran 130 minutes on a charge.",
+      "quotes": ["it ran 130 minutes on a charge"],
+      "supported": true
+    }
   ]
 }

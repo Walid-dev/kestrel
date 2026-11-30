@@ -1,8 +1,11 @@
 // The region kestrel buys in, and how far it trusts each source: data files, not code. A region file names its
 // currency, its stores (read: page, or link for a store kestrel only links to, with the date of the test), brand
-// stores kestrel may read, the rule each category tag asks for, price-history tools it links to, its model-code rules
-// and its own testers. settings.json's shopping.region names it; the one that ships is the default, and the fallback
-// when the named one has no file. A new region is a new file.
+// stores kestrel may read, the rule each category tag asks for, price-history tools it links to, its model-code rules,
+// its own testers and editors, and its country's item in Wikidata (a website marked for it is a brand's store here).
+// The source file gives each review host its tier (A and B test; E is an editors' roundup, which brings a product only
+// where fewer than three came from testers; C a signal only; never), its access and its groups: the kinds of product it
+// covers, in the region's store-group words where they exist. settings.json's shopping.region names the region; the
+// one that ships is the default, and the fallback when the named one has no file. A new region is a new file.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
@@ -27,9 +30,10 @@ export const Store = z.object({
 export type Store = z.infer<typeof Store>;
 const Host = z.object({
   host: z.string(),
-  tier: z.enum(["A", "B", "C", "never"]),
+  tier: z.enum(["A", "B", "E", "C", "never"]),
   access: z.enum(["plain", "paywalled", "blocked"]).default("plain"),
   family: z.string().optional(),
+  groups: z.array(z.string()).optional(),
   how: z.string().optional(),
 });
 export type Host = z.infer<typeof Host>;
@@ -46,6 +50,10 @@ export const Region = z.object({
     .default([]),
   modelRules: z.array(z.object({ brand: z.string(), here: z.string(), elsewhere: z.array(z.string()) })).default([]),
   reviewSources: z.array(Host).default([]),
+  wikidata: z
+    .string()
+    .regex(/^Q\d+$/)
+    .optional(),
 });
 export type Region = z.infer<typeof Region>;
 

@@ -1,7 +1,8 @@
 // Shopping's store on the real migrations, in memory, with the made-up want: one want runs at a time and the next
 // waits; Find offers joins a queued job; a run again keeps my marks; offers upsert by address and keep every reading;
 // a delete moves the want or product whole and Restore puts it back; a restart fails a running want and keeps a
-// queued one. The best price is a verified total, never a price read from the page's words.
+// queued one. The best price is a verified total, never a price read from the page's words. A store page's rating and
+// material stay on the offer through a re-read that gives none.
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
@@ -57,6 +58,20 @@ test("one want runs at a time; the next waits its turn; Find offers joins a queu
   assert.equal(sweepWants(db), 1);
   assert.match(getWant(db, a)?.error ?? "", /restarted/);
   assert.deepEqual(getWant(db, b)?.job, { do: "offers", products: ["p1", "p2"] });
+});
+
+test("a record that names no brand keeps the brand a product already has", () => {
+  const db = setup();
+  const id = seedMadeUpWant(db);
+  const [r7] = productsOf(db, id).filter((p) => p.name === "Brisk R7");
+  const again = madeUpProducts()[0];
+  assert.equal(again.brand, "Brisk");
+  // a roundup that leaves the brand out: the product is the same, and so is its brand
+  assert.equal(saveProduct(db, id, { ...again, brand: "" }), r7.id);
+  assert.equal(getProduct(db, r7.id)?.brand, "Brisk");
+  // a record that names one still sets it
+  assert.equal(saveProduct(db, id, { ...again, brand: "Brisk Labs" }), r7.id);
+  assert.equal(getProduct(db, r7.id)?.brand, "Brisk Labs");
 });
 
 test("a want's words, budget and note are checked", () => {
@@ -139,4 +154,26 @@ test("the best price is the lowest verified total, never a price read from the p
   const again = wantView(db, id);
   const r7b = [...(again?.products ?? []), ...(again?.also ?? [])].find((p) => p.name === "Brisk R7");
   assert.equal(r7b?.best?.total, 44900);
+});
+
+test("a re-read that gives no rating or material keeps the ones kept; a new one replaces them", () => {
+  const db = setup();
+  const id = seedMadeUpWant(db);
+  const p = productsOf(db, id)[0];
+  const o = offersOf(db, p.id)[0];
+  saveOffer(db, p.id, { ...o, rating: 4.6, ratings: 128, material: "100% merino wool" });
+  const kept = () => offersOf(db, p.id).find((x) => x.id === o.id);
+  assert.deepEqual([kept()?.rating, kept()?.ratings, kept()?.material], [4.6, 128, "100% merino wool"]);
+  // a watch's re-read, its code unchanged, gives neither: they stay
+  saveOffer(db, p.id, { ...o, price: 42900 });
+  assert.deepEqual(
+    [kept()?.price, kept()?.rating, kept()?.ratings, kept()?.material],
+    [42900, 4.6, 128, "100% merino wool"],
+  );
+  saveOffer(db, p.id, { ...o, rating: 4.4, ratings: 131, material: "merino wool and nylon" });
+  assert.deepEqual([kept()?.rating, kept()?.ratings, kept()?.material], [4.4, 131, "merino wool and nylon"]);
+  // the view shows them, never ranks them
+  const view = wantView(db, id);
+  const offer = [...(view?.products ?? []), ...(view?.also ?? [])].flatMap((x) => x.offers).find((x) => x.id === o.id);
+  assert.deepEqual([offer?.rating, offer?.ratings, offer?.material], [4.4, 131, "merino wool and nylon"]);
 });

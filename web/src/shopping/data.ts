@@ -1,12 +1,15 @@
 // Shopping's data as its pages read it: the wants with the figures (Shopping's page), a want's view, a product's sheet
 // and its price readings; every change I make (a new want, an answer, a mark, a watch, Run again, Find offers, Delete
-// and Restore); and what the pages share: the times, the money, the one price map, the state chips. Every query starts
-// with "shopping", the key each change reads again, so every open view agrees after it. While a want waits or works,
-// its page and Shopping's ask every 2 seconds, so its steps show as they happen.
+// and Restore); and what the pages share: the times, the money, the one price map, the state chips, the price bands'
+// words. Every query starts with "shopping", the key each change reads again, so every open view agrees after it. While
+// a want waits or works, its page and Shopping's ask every 2 seconds, so its steps show as they happen.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { formatMoney } from "../../../src/shared/kinds.ts";
 import type {
+  Band,
+  Basis,
   Mark,
+  OfferView,
   ProductView,
   ShoppingHome,
   VerdictWord,
@@ -178,6 +181,44 @@ export const MARK: Record<Exclude<Mark, "open">, { label: string; tone: Tone }> 
 // the labels kestrel gives: all in Shopping's own colour, one meaning (a role kestrel gave), the words telling them
 // apart; best overall the filled one
 export const LABEL_TONE: Tone = "violet";
+
+// where a product's price sits for its kind, against the list's middle price, as a product's sheet says it
+export const BAND_WORDS: Record<Band, string> = {
+  budget: "Cheap for its kind: a quarter or more under the list's middle price",
+  mid: "Mid-priced for its kind",
+  premium: "Premium for its kind: a third or more above the list's middle price",
+};
+
+// what a store page's data says beside an offer's price, in words: the buyers' rating and the material, "" when it
+// gave neither. Shown, never ranked
+export const besideWords = (o: Pick<OfferView, "rating" | "ratings" | "material">): string =>
+  [o.rating !== null ? `rated ${o.rating} of 5${o.ratings ? ` by ${o.ratings.toLocaleString()}` : ""}` : "", o.material]
+    .filter(Boolean)
+    .join(" · ");
+
+// a card's evidence, as its end says it: its independent sources on a tested list; on an editors' list how many
+// picked it ("2 editors"), and a title that says whether any of them tested it
+export function evidenceEnd(p: Pick<ProductView, "evidence">, basis: Basis): { words: string; title: string } {
+  const e = p.evidence;
+  if (e.from === "store") return { words: "its own store", title: "Read on the brand's own store, not in a review" };
+  const newest = e.newest ? `, the newest from ${e.newest}` : "";
+  if (basis === "tested")
+    return {
+      words: `${e.sources} ${plural(e.sources, "source")}`,
+      title: `${e.a} lab (tier A) and ${e.b} hands-on (tier B) ${plural(e.sources, "source")}${newest}`,
+    };
+  const picks = e.picks ?? e.sources;
+  const tested = e.a + e.b;
+  return tested
+    ? {
+        words: `${picks} ${plural(picks, "pick")}`,
+        title: `Picked by ${picks} independent ${plural(picks, "source")}; ${tested} of them tested it${newest}`,
+      }
+    : {
+        words: `${picks} ${plural(picks, "editor")}`,
+        title: `Picked by ${picks} ${plural(picks, "editor")} kestrel trusts; none of them tested it${newest}`,
+      };
+}
 
 export const money = (cents: number | null | undefined, currency = "CAD") =>
   cents === null || cents === undefined ? "—" : formatMoney(cents, currency);

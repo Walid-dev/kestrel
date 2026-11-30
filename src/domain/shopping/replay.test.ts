@@ -127,19 +127,22 @@ test("the three wants of the first live run, replayed: each failure looked for o
     "US$1,895 list price in outdoorgearlab.com's review (USD, not checked against my budget)",
   );
   assert.equal(heritage.budget, "unknown", "a price in US dollars is never checked against my budget");
-  // US list prices name Best value only by name ("US list prices"), never Budget: my budget is in Canadian dollars
+  // a label drawn on US list prices says so ("US list prices"); the run's two list prices make no price band (three
+  // do), so the jacket has no band, no Premium and no Best cheap
   const jacketLabels = jacket.products.flatMap((p) => p.labels);
-  assert.ok(!jacketLabels.some((l) => l.key === "budget"), JSON.stringify(jacketLabels));
+  assert.ok(!jacketLabels.some((l) => l.key === "budget" || l.key === "premium"), JSON.stringify(jacketLabels));
+  assert.ok(jacket.products.every((p) => p.band === null && p.bandNote === ""));
   assert.ok(
     jacketLabels.filter((l) => l.key === "value").every((l) => l.text === "Best value (US list prices)"),
     JSON.stringify(jacketLabels),
   );
   // the page says which prices it has, and what they can't name
+  const short = "Premium and Best cheap need three of these products priced alike; so far 2 have a US list price.";
   assert.equal(
     jacket.pricing,
     jacketLabels.some((l) => l.key === "value")
-      ? "Best value compares the reviews' US list prices: no CAD price is known for these products yet. Budget waits for CAD prices, since my budget is in CAD."
-      : "Only the reviews' US list prices are known here. Budget needs CAD prices, since my budget is in CAD; Best value needs two products near the top priced alike.",
+      ? `${short} Best value compares the reviews' US list prices: no CAD price is known for these products yet. My budget is checked against CAD prices only.`
+      : short,
   );
 
   // 6. the parka never matched the keyboard: searched by its brand and model, and no offer from that page

@@ -3,7 +3,6 @@
   "name": "Robot vacuum",
   "words": ["robot vacuum", "robovac", "robot vac", "robotic vacuum", "vacuum robot"],
   "refreshMonths": 9,
-  "listSize": 8,
   "criteria": [
     {
       "key": "pickup-carpet",

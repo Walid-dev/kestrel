@@ -4,6 +4,8 @@
 import { randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import type {
+  Band,
+  BandBy,
   Condition,
   Evidence,
   Fact,
@@ -62,6 +64,8 @@ export type ProductRow = {
   words: ProductWords;
   usual: number | null;
   evidence: Evidence;
+  band: Band | null; // the price band the last ranking placed it in, and by which price
+  bandBy: BandBy | null;
   starred: boolean;
   status: Mark;
   target: number | null;
@@ -90,6 +94,9 @@ export type OfferRow = {
   words: string;
   why: string;
   seen: string;
+  rating: number | null; // the buyers' rating out of 5 the store page's data gave, and how many rated (v1.3)
+  ratings: number | null;
+  material: string;
 };
 
 export type Reading = {
@@ -293,6 +300,8 @@ const productOf = (r: Record<string, unknown>): ProductRow => ({
   words: { ...NO_WORDS, ...parse<Partial<ProductWords>>(r.words, {}) },
   usual: num(r.usual),
   evidence: { ...NO_EVIDENCE, ...parse<Partial<Evidence>>(r.evidence, {}) },
+  band: r.band ? (String(r.band) as Band) : null,
+  bandBy: r.band_by ? (String(r.band_by) as BandBy) : null,
   starred: Number(r.starred) === 1,
   status: r.status as Mark,
   target: num(r.target),
@@ -328,17 +337,28 @@ export type ProductInput = {
 };
 
 // a product as a run found it, by its key: one found again keeps its id and my marks (star, status, target, watch);
-// a deleted one is never brought back (null)
+// a deleted one is never brought back (null). A record that names no brand keeps the brand already known: a roundup
+// that leaves it out never takes a brand's own piece out of its place first
 export function saveProduct(db: DatabaseSync, want: string, p: ProductInput, now = new Date()): string | null {
   if (isDeleted(db, want, p.key)) return null;
   const at = now.toISOString();
-  const had = db.prepare("SELECT id FROM products WHERE want = ? AND key = ?").get(want, p.key) as
-    | { id: string }
+  const had = db.prepare("SELECT id, brand FROM products WHERE want = ? AND key = ?").get(want, p.key) as
+    | { id: string; brand: string }
     | undefined;
   if (had) {
     db.prepare(
       "UPDATE products SET name = ?, brand = ?, models = ?, facts = ?, words = ?, usual = ?, evidence = ?, out = '', updated = ? WHERE id = ?",
-    ).run(p.name, p.brand, json(p.models), json(p.facts), json(p.words), p.usual, json(p.evidence), at, had.id);
+    ).run(
+      p.name,
+      p.brand.trim() ? p.brand : had.brand,
+      json(p.models),
+      json(p.facts),
+      json(p.words),
+      p.usual,
+      json(p.evidence),
+      at,
+      had.id,
+    );
     return had.id;
   }
   const id = randomUUID();
@@ -368,18 +388,31 @@ export function setModels(db: DatabaseSync, id: string, models: string[]): void 
   db.prepare("UPDATE products SET models = ? WHERE id = ?").run(json(models), id);
 }
 
-// what the ranking gave a product: its score, place, labels, why it is only also considered, and its unknown must-haves
+// what the ranking gave a product: its score, place, labels, why it is only also considered, its unknown must-haves and
+// its price band (written at every ranking, so a band never outlives the prices that drew it)
 export function setRank(
   db: DatabaseSync,
   id: string,
-  r: { score: number | null; place: number | null; labels: Label[]; out: string; flags: string[] },
+  r: {
+    score: number | null;
+    place: number | null;
+    labels: Label[];
+    out: string;
+    flags: string[];
+    band: Band | null;
+    bandBy: BandBy | null;
+  },
 ): void {
-  db.prepare("UPDATE products SET score = ?, place = ?, labels = ?, out = ?, flags = ? WHERE id = ?").run(
+  db.prepare(
+    "UPDATE products SET score = ?, place = ?, labels = ?, out = ?, flags = ?, band = ?, band_by = ? WHERE id = ?",
+  ).run(
     r.score === null ? null : Math.round(r.score * 10) / 10,
     r.place,
     json(r.labels),
     r.out,
     json(r.flags),
+    r.band ?? "",
+    r.bandBy ?? "",
     id,
   );
 }
@@ -444,6 +477,9 @@ const offerOf = (r: Record<string, unknown>): OfferRow => ({
   words: String(r.words ?? ""),
   why: String(r.why ?? ""),
   seen: String(r.seen),
+  rating: num(r.rating),
+  ratings: num(r.ratings),
+  material: String(r.material ?? ""),
 });
 
 export function offersOf(db: DatabaseSync, product: string): OfferRow[] {
@@ -457,9 +493,14 @@ export function getOffer(db: DatabaseSync, id: string): OfferRow | null {
   return r ? offerOf(r) : null;
 }
 
-export type OfferInput = Omit<OfferRow, "id" | "product" | "seen">;
+export type OfferInput = Omit<OfferRow, "id" | "product" | "seen" | "rating" | "ratings" | "material"> & {
+  rating?: number | null;
+  ratings?: number | null;
+  material?: string;
+};
 
-// an offer as it was read, by its address: upserted, and a reading kept whenever a price was read
+// an offer as it was read, by its address: upserted, and a reading kept whenever a price was read. A read that gives
+// no rating or material keeps the row's: a watch's re-read, its code unchanged, never wipes them
 export function saveOffer(db: DatabaseSync, product: string, o: OfferInput, now = new Date()): string {
   const at = now.toISOString();
   const had = db.prepare("SELECT id FROM offers WHERE product = ? AND url = ?").get(product, o.url) as
@@ -482,16 +523,22 @@ export function saveOffer(db: DatabaseSync, product: string, o: OfferInput, now 
     o.words,
     o.why,
     at,
+    o.rating ?? null,
+    o.ratings ?? null,
+    o.material ?? "",
   ];
   if (had)
     db.prepare(
       `UPDATE offers SET store = ?, seller = ?, condition = ?, price = ?, regular = ?, shipping = ?, currency = ?,
-       stock = ?, pickup = ?, valid_until = ?, method = ?, read = ?, words = ?, why = ?, seen = ? WHERE id = ?`,
+       stock = ?, pickup = ?, valid_until = ?, method = ?, read = ?, words = ?, why = ?, seen = ?,
+       rating = COALESCE(?, rating), ratings = COALESCE(?, ratings), material = COALESCE(NULLIF(?, ''), material)
+       WHERE id = ?`,
     ).run(...cols, id);
   else
     db.prepare(
       `INSERT INTO offers (store, seller, condition, price, regular, shipping, currency, stock, pickup, valid_until,
-       method, read, words, why, seen, id, product, url) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       method, read, words, why, seen, rating, ratings, material, id, product, url)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ).run(...cols, id, product, o.url);
   if (o.read === "ok" && o.price !== null)
     db.prepare(

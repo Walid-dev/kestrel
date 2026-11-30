@@ -1,8 +1,10 @@
 // Compare, its composing half: what Read kept from each page merged into products, ranked in code, then the reasons
 // written by the model and checked twice. The merge: records with a shared code (normalised: case, spaces, dashes,
 // colour suffixes, the region's model rules) or the same brand and name are one product; independent sources counted (a
-// family once); a product with no tier A or B source dropped; each criterion's value from one source (the one that
-// covers most products on it), the others kept as notes and a difference over 10% kept as a conflict. The write: the
+// family once); a product with no source of the tiers that may bring one dropped (A and B; and the editors, E, when
+// fewer than three products came from testers: mergeForList); each criterion's value from one source of those same
+// tiers (the one that covers most products on it), the others kept as notes and a difference over 10% kept as a
+// conflict; a forum's or an unknown listicle's number is none of these. The write: the
 // finalists in shuffled order, three a call, with the labels code gave and their quotes numbered; a finalist whose
 // reasons were all lost shows its sources' own words, and the loss is logged. The check: code first (each ref
 // exists; every number in the sentence is in its quotes, the products' names and codes taken out first, so "Fen 300"
@@ -11,16 +13,17 @@ import { callModel, type ModelAnswer, type ModelSettings } from "../../ai/client
 import { distinctive } from "../../ai/shopping/product-data.ts";
 import { checkPrompt, SYSTEM, type WriteProduct, writePrompt } from "../../ai/shopping/prompt.ts";
 import { CheckAnswer, WriteAnswer } from "../../ai/shopping/shape.ts";
-import type { Evidence, Fact, Need, ProductWords, Said, SourceRef } from "../../shared/shopping.ts";
+import type { Basis, Evidence, Fact, Need, ProductWords, Said, SourceRef } from "../../shared/shopping.ts";
 import { holds, numbersIn } from "../grounding.ts";
 import type { Found } from "./compare.ts";
-import { type Ranked, rank, unmeasured, weightsFor } from "./rank.ts";
+import { type Ranked, type RankOpts, rank, unmeasured, weightsFor } from "./rank.ts";
 import type { Region } from "./region.ts";
 import type { ProductInput } from "./store.ts";
 import { NO_WORDS } from "./store.ts";
 
 export type Source = SourceRef & { family: string };
 export type Merged = ProductInput & { conflicts: Said[] };
+const TESTS = ["A", "B"];
 
 const plain = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
 // a code as it is matched: case, spaces and dashes gone, a colour suffix (/B, -BLK) dropped, and another region's
@@ -76,13 +79,15 @@ const months = (date: string | null, now: Date) => {
 };
 
 // the records merged into products, each with its facts from one source per criterion, its evidence and its usual
-// price; a product no tier A or B source tested is gone
+// price; a product none of whose sources is of a tier that may bring one (tiers: A and B, as v1.2; with E on an
+// editors' list) is gone: a forum or a listicle from an unknown host never brings a product
 export function mergeFound(
   found: Found[],
   sources: Source[],
   need: Need,
   region: Pick<Region, "modelRules"> & { currency?: string },
   now: Date,
+  tiers: string[] = TESTS,
 ): Merged[] {
   const src = new Map(sources.map((s) => [s.ref, s]));
   const groups: Found[][] = [];
@@ -99,7 +104,12 @@ export function mergeFound(
     if (g) g.push(f);
     else groups.push([f]);
   }
-  // each criterion's chosen source: the one that covers most products on it, ties to the category's source order
+  const tierOf = (ref: string) => src.get(ref)?.tier ?? "C";
+  // a value counts only from a source of a tier that may bring a product (A and B; E too on an editors' list): a
+  // forum's or an unknown listicle's number never ranks a tested product, as a value, a note or a conflict
+  const counts = (f: Found) => tiers.includes(tierOf(f.source));
+  // each criterion's chosen source: among those, the one that covers most products on it, ties to the category's
+  // source order
   const order = (ref: string) => {
     const i = need.sources.indexOf(src.get(ref)?.host ?? "");
     return i === -1 ? need.sources.length : i;
@@ -108,25 +118,29 @@ export function mergeFound(
   for (const c of need.criteria) {
     const cover = new Map<string, number>();
     for (const g of groups)
-      for (const ref of new Set(g.filter((f) => f.facts[c.key] && !f.facts[c.key].unsure).map((f) => f.source)))
+      for (const ref of new Set(
+        g.filter((f) => counts(f) && f.facts[c.key] && !f.facts[c.key].unsure).map((f) => f.source),
+      ))
         cover.set(ref, (cover.get(ref) ?? 0) + 1);
     const best = [...cover.entries()].sort((a, b) => b[1] - a[1] || order(a[0]) - order(b[0]))[0];
     if (best) chosen.set(c.key, best[0]);
   }
   const out: Merged[] = [];
+  const familyOf = (ref: string) => src.get(ref)?.family || src.get(ref)?.host || ref;
   for (const g of groups) {
     const refs = [...new Set(g.map((f) => f.source))];
-    const testers = refs.filter((r) => ["A", "B"].includes(src.get(r)?.tier ?? "C"));
-    if (!testers.length) continue; // no source that tests: a forum or a listicle alone never brings a product
-    const families = new Set(testers.map((r) => src.get(r)?.family || src.get(r)?.host || r));
-    const first = g.find((f) => ["A", "B"].includes(src.get(f.source)?.tier ?? "C")) ?? g[0];
+    const bring = refs.filter((r) => tiers.includes(tierOf(r)));
+    if (!bring.length) continue; // no source of a tier that may bring it: a forum or a listicle alone never does
+    const testers = refs.filter((r) => TESTS.includes(tierOf(r)));
+    const families = new Set(bring.map(familyOf));
+    const first = g.find((f) => tiers.includes(tierOf(f.source))) ?? g[0];
     // the brand from any of its sources, else a known maker its name starts with; the name shown and searched with it
     const brand = g.find((f) => f.brand.trim())?.brand.trim() || brandIn(first.name, need.brands ?? []);
     const head = { ...first, brand, name: withBrand(brand, first.name) };
     const facts: Record<string, Fact> = {};
     const conflicts: Said[] = [];
     for (const c of need.criteria) {
-      const all = g.filter((f) => f.facts[c.key]).map((f) => ({ ...f.facts[c.key], ref: f.source }));
+      const all = g.filter((f) => counts(f) && f.facts[c.key]).map((f) => ({ ...f.facts[c.key], ref: f.source }));
       if (!all.length) continue;
       const spec = c.type !== "score" && !c.measured;
       const pick =
@@ -158,9 +172,10 @@ export function mergeFound(
     }
     const dates = refs.map((r) => src.get(r)?.date ?? null);
     const ages = dates.map((d) => months(d, now)).filter((m): m is number => m !== null);
-    // the list price a testing source states, the region's currency first, then the better tier
+    // the list price a testing source or an editor states, the region's currency first (a Canadian editor's), then the
+    // better tier
     const priced = g
-      .filter((f) => f.price !== null && ["A", "B"].includes(src.get(f.source)?.tier ?? "C"))
+      .filter((f) => f.price !== null && ["A", "B", "E"].includes(tierOf(f.source)))
       .sort(
         (a, b) =>
           Number(b.price?.currency === region.currency) - Number(a.price?.currency === region.currency) ||
@@ -176,8 +191,11 @@ export function mergeFound(
       : null;
     const evidence: Evidence = {
       sources: families.size,
-      a: testers.filter((r) => src.get(r)?.tier === "A").length,
-      b: testers.filter((r) => src.get(r)?.tier === "B").length,
+      a: testers.filter((r) => tierOf(r) === "A").length,
+      b: testers.filter((r) => tierOf(r) === "B").length,
+      e: refs.filter((r) => tierOf(r) === "E").length,
+      // how many picked it: the independent families among its testers and editors
+      picks: new Set(refs.filter((r) => ["A", "B", "E"].includes(tierOf(r))).map(familyOf)).size,
       newest:
         dates
           .filter((d): d is string => Boolean(d))
@@ -211,6 +229,23 @@ export function mergeFound(
     });
   }
   return out;
+}
+
+// the merge for a list: with the testers (A and B), as v1.2, when three products or more came from them (a tested
+// list: a product only an editor picked stays out); otherwise with the editors too (E), an editors' list, where a
+// tested product joins as one more pick. A list that no editor added a product to stays as the testers gave it
+export function mergeForList(
+  found: Found[],
+  sources: Source[],
+  need: Need,
+  region: Pick<Region, "modelRules"> & { currency?: string },
+  now: Date,
+): { basis: Basis; merged: Merged[] } {
+  const tested = mergeFound(found, sources, need, region, now, TESTS);
+  if (tested.length >= 3) return { basis: "tested", merged: tested };
+  const picked = mergeFound(found, sources, need, region, now, [...TESTS, "E"]);
+  if (picked.every((m) => m.evidence.a + m.evidence.b > 0)) return { basis: "tested", merged: tested };
+  return { basis: "editors", merged: picked };
 }
 
 // the region's own code first (by the region's rules), then the rest
@@ -347,7 +382,19 @@ export function sourcesWhy(m: Pick<Merged, "facts" | "words">, need: Need, weigh
   return out;
 }
 
-// the merged products ranked, their reasons written and checked. price: each product's price for the ranking (cents)
+// how the writer is told a product's evidence: its independent sources on a tested list; on an editors' list, who picked
+// it, and that no source tested it unless one did
+export function evidenceWords(e: Merged["evidence"], basis: Basis): string {
+  if (basis === "tested") return `${e.sources} independent ${e.sources === 1 ? "source" : "sources"} (${e.a} tier A)`;
+  const picks = e.picks ?? e.sources;
+  const tested = e.a + e.b;
+  if (!tested) return `picked by ${picks} ${picks === 1 ? "editor" : "editors"}, not tested`;
+  return `picked by ${picks} ${picks === 1 ? "source" : "sources"}; ${tested === 1 ? "one source" : `${tested} sources`} tested it`;
+}
+
+// the merged products ranked, their reasons written and checked. price: each product's price for the ranking (cents);
+// basis: the merge's (an editors' list ranks by picks, and its writer is told so); middle and list, in brand mode: the
+// brand's own prices as the bands' middle, and the places its pinned pieces leave
 export async function composeList(
   input: {
     seed: string;
@@ -357,10 +404,14 @@ export async function composeList(
     merged: Merged[];
     price: (m: Merged) => number | null;
     other?: (m: Merged) => { price: number; currency: string } | null;
+    basis?: Basis;
+    middle?: RankOpts["middle"];
+    list?: number;
   },
   ask: Ask,
 ): Promise<Composed> {
   const { need, answers, merged } = input;
+  const basis = input.basis ?? "tested";
   const ranked = rank(
     need,
     answers,
@@ -372,13 +423,15 @@ export async function composeList(
       evidence: m.evidence,
     })),
     input.budget,
+    { basis, middle: input.middle, list: input.list },
   );
   const byKey = new Map(merged.map((m) => [m.key, m]));
   const finalists = ranked.filter((r) => r.place !== null).sort((a, b) => (a.place ?? 0) - (b.place ?? 0));
   const notes: string[] = [];
-  // under half the kind's weight measured by any source: no label is earned, and the page says what went unmeasured
+  // under half the kind's weight measured by any source: no label is earned, and the page says what went unmeasured.
+  // An editors' list measures nothing by its nature: it says so in its own line, never this one
   const gap = unmeasured(need, answers, merged);
-  if (finalists.length && gap.share < 0.5 - 1e-9) {
+  if (basis === "tested" && finalists.length && gap.share < 0.5 - 1e-9) {
     const names = gap.missing.map((c) => c.label.toLowerCase());
     const list = names.length > 1 ? `${names.slice(0, -1).join(", ")} or ${names.at(-1)}` : names[0];
     notes.push(`measure ${list}: no source gave a value, so the list is ranked on the rest and earns no label`);
@@ -417,7 +470,7 @@ export async function composeList(
       id: `p${i + 1}`,
       name: m.name,
       labels: r.labels.map((l) => l.text),
-      evidence: `${m.evidence.sources} independent ${m.evidence.sources === 1 ? "source" : "sources"} (${m.evidence.a} tier A)`,
+      evidence: evidenceWords(m.evidence, basis),
       quotes: lines,
     };
   });
@@ -458,7 +511,7 @@ export async function composeList(
       {
         model: ask.model,
         system: SYSTEM,
-        prompt: writePrompt(needWords, batch, at === 0),
+        prompt: writePrompt(needWords, batch, at === 0, basis === "editors"),
         maxTokens: WRITE_ROOM,
         thinking: false,
       },

@@ -2,11 +2,15 @@
 // say, read tolerantly and then fixed by code. A known kind is taken from its file; a new one is drafted and saved as a
 // draft category (its key guarded). A question or an option's effect that names a criterion the kind lacks is dropped,
 // a question that changes nothing goes, three stay at most. The search words go through the scrub, so neither my
-// budget nor my note reaches a search whatever the model wrote. The need card keeps the kind's criteria, uses and
-// questions, so an answer later re-ranks from the card alone, never a new run.
+// budget nor my note reaches a search whatever the model wrote. The brand (v1.3): kept only when my words hold it and
+// name no single model, so a brand the model invents goes, and kept by its own name (an official "The" or "Inc."
+// aside, which my words needn't write); code takes it out of the search words, so the reviews compare every brand.
+// The need card keeps the kind's criteria, uses and questions, so an answer later re-ranks from
+// the card alone, never a new run.
 import { callModel, type ModelAnswer, type ModelSettings } from "../../ai/client.ts";
 import { SYSTEM, understandPrompt } from "../../ai/shopping/prompt.ts";
 import { UnderstandAnswer } from "../../ai/shopping/shape.ts";
+import { brandCore } from "../../ai/shopping/wikidata.ts";
 import type { Hard, Need, Question } from "../../shared/shopping.ts";
 import { Refused } from "../notes/documents.ts";
 import { type Category, matchCategory, safeKey } from "./categories.ts";
@@ -15,6 +19,16 @@ import { scrubContext, scrubQuery, withWords } from "./scrub.ts";
 export type Understood = { ok: true; need: Need; raw: UnderstandAnswer } | { ok: false; why: string };
 
 const fold = (s: string) => s.toLowerCase().replace(/[^a-z0-9-]+/g, " ");
+// words as a brand is found in them: lower case, accents and marks aside
+const plain = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+// a brand as a pattern on plain words: its own name's letters in order (a leading "the" and a trailing company word
+// aside, so the official "The Fen Company" is found in "a fen sweater"), a mark or a space allowed between them
+// ("Arc'teryx" is arcteryx), never inside a longer word ("Fen" is not in "defender"); a "the" before it goes with it
+export function brandRe(brand: string): RegExp | null {
+  const chars = plain(brandCore(brand)).replace(/[^a-z0-9]/g, "");
+  if (chars.length < 2) return null;
+  return new RegExp(`(?<![a-z0-9])(?:the[^a-z0-9]{1,2})?${[...chars].join("[^a-z0-9]{0,2}")}(?![a-z0-9])`, "g");
+}
 
 // each need once: the model's and the category's often say the same in other words ("tangle-resistant brushroll" and
 // "a tangle-resistant brushroll" in the first live run), so case, articles and punctuation don't make a second one, and
@@ -40,7 +54,7 @@ export async function understand(
   ask: { models: ModelSettings; model: string; record: (a: ModelAnswer<unknown>) => void },
   cats: { list: Category[]; save: (draft: unknown) => Category },
   currency: string,
-  groups: string[] = [],
+  groups: { stores: string[]; editors: string[] } = { stores: [], editors: [] },
 ): Promise<Understood> {
   const match = matchCategory(want.words, cats.list);
   const got = await callModel(
@@ -53,7 +67,8 @@ export async function understand(
         cats.list.map((c) => ({ key: c.key, name: c.name, words: c.words })),
         match,
         currency,
-        groups,
+        groups.stores,
+        groups.editors,
       ),
       maxTokens: 4000,
       thinking: true,
@@ -98,6 +113,9 @@ export async function understand(
     if (questions.length === 3) break;
   }
   const mode = raw.mode === "one" && raw.product ? "one" : "compare";
+  // the brand, only when my words hold it and name no single model; kept by its own name, as my words hold it
+  const named = brandRe(raw.brand);
+  const brand = mode === "compare" && named && named.test(plain(want.words)) ? brandCore(raw.brand) : "";
   const words = fold(want.words);
   const implied = [
     ...raw.implied,
@@ -110,6 +128,7 @@ export async function understand(
     draft: category.draft,
     words: category.words,
     product: mode === "one" ? raw.product : "",
+    brand,
     use: raw.use in category.uses ? raw.use : "",
     hard: raw.hard.filter(hardOk).slice(0, 6),
     implied: onceEach(implied).slice(0, 5),
@@ -117,7 +136,6 @@ export async function understand(
     criteria: category.criteria,
     uses: category.uses,
     searchWords: "",
-    listSize: category.listSize,
     tags: category.tags,
     traps: category.traps,
     sources: category.sources,
@@ -131,6 +149,19 @@ export async function understand(
     ...category.words,
   ]);
   const fallback = mode === "one" ? raw.product : (category.words[0] ?? category.name);
-  need.searchWords = scrubQuery(raw.searchWords, ctx) ?? scrubQuery(fallback, ctx) ?? category.name.toLowerCase();
+  // the brand's own words leave them, so the reviews compare every brand (its store is read for its own pieces)
+  const unbranded = (q: string | null) => {
+    if (!q || !brand) return q;
+    const left = plain(q)
+      .replace(brandRe(brand) ?? /$^/, " ")
+      .replace(/\s{2,}/g, " ")
+      .trim();
+    return left && scrubQuery(left, ctx) ? left : null;
+  };
+  need.searchWords =
+    unbranded(scrubQuery(raw.searchWords, ctx)) ??
+    unbranded(scrubQuery(fallback, ctx)) ??
+    unbranded(category.name.toLowerCase()) ??
+    category.name.toLowerCase();
   return { ok: true, need, raw };
 }

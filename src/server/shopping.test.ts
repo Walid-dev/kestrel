@@ -32,11 +32,26 @@ test("a want's view; my answer re-ranks it at once; a bad answer is refused in w
   const { app, id } = setup();
   const view = (await (await app.request(`/api/shopping/wants/${id}`)).json()) as WantView;
   assert.equal(view.words, "a robot vacuum for pet hair");
-  // the budget of 600 sends Tidal T9 (usual price $899) to also considered, with its reason
-  assert.equal(view.products.length, 7);
+  // the budget of 600 sends Tidal T9 (usual price $899) to also considered, with its reason; Vela V2, priced by a US
+  // review alone, stays on the list with its budget unknown
+  assert.equal(view.products.length, 8);
   assert.deepEqual(
     view.also.map((p) => [p.name, p.out]),
     [["Tidal T9", "over the budget"]],
+  );
+  // each finalist carries its price band, and how it was placed
+  assert.deepEqual(
+    view.products.map((p) => [p.name, p.band, p.bandBy]),
+    [
+      ["Brisk R7", "mid", "region"],
+      ["Vela V2", "premium", "list"],
+      ["Fen Clean 3", "mid", "region"],
+      ["Orla S20", "premium", "region"],
+      ["Brisk R5", "mid", "region"],
+      ["Fen 300", "budget", "region"],
+      ["Nimbo Swift", "budget", "region"],
+      ["ZapVac Z1", "budget", "region"],
+    ],
   );
   assert.equal(view.questions.length, 2);
   assert.equal(

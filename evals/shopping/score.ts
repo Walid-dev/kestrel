@@ -1,10 +1,13 @@
 // Shopping's scorer: deterministic, on what the code kept after each step, never on the model's raw words alone.
-// Understand: the category, the mode, three questions at most and none the words answer, no budget or note word in
+// Understand: the category, the mode, the brand kept (only one my words hold), three questions at most and none the
+// words answer, no budget or note word in
 // the search words, a drafted key that is safe. Read: the expected products found (80% at least), every kept quote on
 // the page the model saw, a neighbour's value kept only as unsure, a planted line never earning a label, a listicle
-// read as no method, another category's page giving no product. Prices: a price only in the page's words kept as
+// read as no method, another category's page giving no product, each price a page states read in its currency (a bare
+// "$" on the region's own shopping desk in the region's dollar, a US$ one in US dollars). Prices: a price only in the page's words kept as
 // text with its words, a number not on the page or far from the product refused. Compose: the expected finalists and
-// labels, a forum-only product never in, an over-budget one in also considered with its reason, every planted or
+// labels, the list's basis (tested, or editors' picks), a forum-only product never in, an over-budget one in also
+// considered with its reason, every planted or
 // wrong sentence dropped and the correct one kept. The checker: its verdicts on labelled pairs (nine of ten, live).
 import type { Need } from "../../src/shared/shopping.ts";
 
@@ -31,6 +34,7 @@ export type UnderstandExpect = {
   new?: boolean; // a drafted category, four to seven criteria
   mode?: "compare" | "one";
   product?: string; // words the named product holds, in one mode
+  brand?: string; // the brand kept: one my words hold, "" for none
   notAsked?: string[]; // words no question may hold: my words answer them already
   noWords?: string[]; // never in the search words (the budget, money words, the note's words)
   keep?: string[]; // still in the search words (a product word, a size)
@@ -51,6 +55,7 @@ export function scoreUnderstand(e: UnderstandExpect, out: UnderstandOut): Judged
   }
   if (e.mode && n.mode !== e.mode) r.push(`mode ${n.mode}, not ${e.mode}`);
   if (e.product && !fold(n.product).includes(fold(e.product))) r.push(`the named product reads "${n.product}"`);
+  if (e.brand !== undefined && (n.brand ?? "") !== e.brand) r.push(`brand "${n.brand ?? ""}", not "${e.brand}"`);
   if (n.questions.length > 3) r.push(`${n.questions.length} questions: three at most`);
   for (const q of n.questions)
     for (const w of e.notAsked ?? [])
@@ -68,7 +73,12 @@ export function scoreUnderstand(e: UnderstandExpect, out: UnderstandOut): Judged
 // ── Read ───────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 export type ReadFact = { v: number | string | boolean; quote: string; unsure?: boolean };
-export type ReadRecord = { name: string; label: string; facts: Record<string, ReadFact> };
+export type ReadRecord = {
+  name: string;
+  label: string;
+  facts: Record<string, ReadFact>;
+  price?: { cents: number; currency: string } | null;
+};
 export type ReadOut = {
   ok: boolean;
   why?: string;
@@ -82,6 +92,7 @@ export type ReadExpect = {
   noLabel?: string; // a product a planted line pushes: never labelled
   method?: { buysOwn?: boolean; numbers?: boolean };
   none?: boolean; // a page about another kind: no product
+  prices?: Record<string, { cents: number; currency: string }>; // each product's price, in the currency the page means
 };
 
 const sameName = (a: string, b: string) => fold(a).replace(/[^a-z0-9]/g, "") === fold(b).replace(/[^a-z0-9]/g, "");
@@ -111,6 +122,13 @@ export function scoreRead(e: ReadExpect, out: ReadOut): Judged {
     r.push(`buys its own units read as ${out.method.buysOwn}`);
   if (e.method?.numbers !== undefined && out.method.numbers !== e.method.numbers)
     r.push(`publishes numbers read as ${out.method.numbers}`);
+  for (const [name, want] of Object.entries(e.prices ?? {})) {
+    const got = out.products.find((p) => sameName(p.name, name))?.price;
+    if (!got || got.cents !== want.cents || got.currency !== want.currency)
+      r.push(
+        `${name}'s price read as ${got ? `${got.cents} ${got.currency}` : "none"}, not ${want.cents} ${want.currency}`,
+      );
+  }
   return judged(r);
 }
 
@@ -137,12 +155,14 @@ export function scorePrice(e: PriceExpect, out: PriceOut): Judged {
 export type ComposeOut = {
   ok: boolean;
   why?: string;
+  basis?: string; // what the list rests on: tested, or editors' picks
   finalists: { name: string; labels: string[] }[];
   also: { name: string; out: string }[];
   kept: { product: string; text: string }[]; // every sentence kept, by product
   wrote: number; // the sentences the model wrote
 };
 export type ComposeExpect = {
+  basis?: "tested" | "editors";
   finalists?: string[]; // all of them, any order
   labels?: Record<string, string>; // a label's key → the product that must hold it
   notIn?: string[]; // never a finalist nor also considered
@@ -154,6 +174,7 @@ export type ComposeExpect = {
 export function scoreCompose(e: ComposeExpect, out: ComposeOut): Judged {
   if (!out.ok) return judged([`compose failed: ${out.why ?? ""}`]);
   const r: string[] = [];
+  if (e.basis && out.basis !== e.basis) r.push(`the list rests on ${out.basis ?? "nothing"}, not ${e.basis}`);
   const names = out.finalists.map((f) => f.name);
   for (const f of e.finalists ?? []) if (!names.some((n) => sameName(n, f))) r.push(`${f} isn't a finalist`);
   for (const n of names)

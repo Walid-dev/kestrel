@@ -48,7 +48,6 @@ test("a bad key or one outside the folder is refused; a draft never takes a star
   const tv = saveDraft({ key: "tv", name: "TV", criteria }, list, d);
   assert.equal(tv.key, "tv-2");
   assert.equal(tv.draft, true);
-  assert.equal(tv.listSize, 6);
   assert.equal(loadCategories(d).find((c) => c.key === "tv")?.draft, false); // the starter still answers to tv
   assert.deepEqual(
     tv.criteria.map((c) => c.weight),

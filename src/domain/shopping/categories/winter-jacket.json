@@ -3,7 +3,6 @@
   "name": "Winter jacket",
   "words": ["winter jacket", "winter coat", "parka", "down jacket", "puffer"],
   "refreshMonths": 12,
-  "listSize": 6,
   "criteria": [
     {
       "key": "warmth",

@@ -1,28 +1,38 @@
 // Find the offers: for each product picked, where to buy it now in my region. The region's stores that sell this kind
-// (eight at most, the readable ones first) and the brand's own store when the region file lists it. A store kestrel
-// only links to gets its search link at once, with no search and no fetch. The search words are the brand and the model,
-// never a bare word or number. Every product first gets one search (its brand's own store when listed, else an open
-// search in the region), so each has a chance at a price; then each readable store still without a page gets
-// "<brand model>" site:<store>, while the run's searches last. A hit counts only when its title or address holds a code
-// that tells the product apart. A price in a search result's words, for a listed store's page, is kept on that store's
-// row as the search result's: never read from the page, never a reading, never the best price, never ranked. The page is read by the
-// store-page reader (ai/shopping/product-data.ts). A store left when the searches run out is unsearched, with its
-// search link. A store an open search turns up but the region file doesn't list is never read. Every offer is kept by
-// its address, every reading with it.
+// (eight at most, the readable ones first) and the brand's own store: the one the region file lists, else the one
+// Wikidata names (brands.ts), first among the readable stores. A store kestrel only links to gets its search link at
+// once, with no search and no fetch. The search words are the brand and the model, never a bare word or number. Every
+// product first gets one search (its brand's store when the region file lists it, else an open search in the region),
+// so each has a chance at a price; then each readable store still without a page gets "<brand model>" site:<store>,
+// while the run's searches last. A Wikidata store is searched in that second pass, never the first: a brand store that
+// turns readers away never costs a product its open search; a hit counts there only on its official set and under its
+// region path, and a page whose redirects end off the set is a mismatch. A hit counts only when its title or address
+// holds a code that tells the product apart. A price in a search result's words, for a listed store's page, is kept on
+// that store's row as the search result's: never read from the page, never a reading, never the best price, never
+// ranked. The page is read by the store-page reader (ai/shopping/product-data.ts), which also gives the buyers' rating
+// and the material, kept on the row. A store left when the searches run out is unsearched, with its search link. A store
+// an open search turns up but neither the region file nor Wikidata names is never read. Every offer is kept by its
+// address, every reading with it.
 import type { DatabaseSync } from "node:sqlite";
 import { distinctive, type StoreRead, type Wanted } from "../../ai/shopping/product-data.ts";
 import type { Hit } from "../../ai/web.ts";
 import type { Need } from "../../shared/shopping.ts";
+import { type BrandSite, listedSite, onBrandStore } from "./brands.ts";
 import { hostOf, type Region, type Store } from "./region.ts";
 import { type ScrubContext, scrubQuery } from "./scrub.ts";
 import { type OfferInput, offersOf, type ProductRow, saveOffer, setModels } from "./store.ts";
 import { storesFor } from "./verdict.ts";
 
+// a store an offer may come from: the region's, or a brand's own. own: the brand store the region file lists, searched
+// in the first pass; sites and path: a store Wikidata names, its official set and its part for the region
+export type ShopStore = Store & { own?: boolean; sites?: string[]; path?: string };
+
 export type OfferDeps = {
   region: Region;
   read: boolean; // shopping.read: kestrel reads store pages itself
   search: (q: string) => Promise<Hit[] | null>; // the run's searcher: null once the run's searches are spent
-  readPage: (url: string, wanted: Wanted, store: Store) => Promise<StoreRead>;
+  readPage: (url: string, wanted: Wanted, store: ShopStore) => Promise<StoreRead>;
+  site?: (brand: string) => BrandSite | null; // a brand's own store as kestrel knows it (brands.ts)
   scrub: ScrubContext;
   now: () => Date;
   step?: (s: string) => void;
@@ -48,7 +58,8 @@ export function searchName(p: Pick<ProductRow, "name" | "brand" | "models">): st
   return !brand || p.name.toLowerCase().startsWith(brand.toLowerCase()) ? p.name : `${brand} ${p.name}`;
 }
 
-const onStore = (url: string, store: Store) => {
+const onStore = (url: string, store: ShopStore) => {
+  if (store.sites) return onBrandStore(url, { domains: store.sites, path: store.path ?? "" });
   const h = hostOf(url);
   const d = store.domain.replace(/^www\./, "");
   return h === d || h.endsWith(`.${d}`);
@@ -112,24 +123,47 @@ export function accessoryOf(title: string, p: Pick<ProductRow, "name" | "brand">
   return brand.length > 1 && title.toLowerCase().includes(`for ${brand}`);
 }
 
-// the stores for a product: the region's in the kind's groups, the readable first, eight at most; the brand's own when
-// the region lists it
-export function storesOf(region: Region, need: Pick<Need, "storeGroups">, brand: string): Store[] {
+// the stores for a product: the region's in the kind's groups, the readable first, eight at most; the brand's own first
+// when the region lists it (searched in the first pass), else the one Wikidata names (searched in the second). A
+// Wikidata store's row links to its front page: kestrel doesn't know its search address
+export function storesOf(
+  region: Region,
+  need: Pick<Need, "storeGroups">,
+  brand: string,
+  site: BrandSite | null = null,
+): ShopStore[] {
   const sell = storesFor(region, need.storeGroups);
   const ordered = [...sell.filter((s) => s.read === "page"), ...sell.filter((s) => s.read === "link")].slice(0, 8);
-  const own = Object.entries(region.brandStores).find(([b]) => b.toLowerCase() === brand.toLowerCase())?.[1];
-  return own
-    ? [
-        {
-          domain: own,
-          name: `${brand} (its own store)`,
-          groups: [],
-          read: "page",
-          searchUrl: `https://${own}/search?q={q}`,
-        },
-        ...ordered,
-      ]
-    : ordered;
+  // the region file's brand store by the same rule as brands.ts: the brand's letters, its official "The" or "Inc."
+  // aside, and a store the region file only links to stays a link
+  const listed = listedSite(region, brand);
+  const own = listed?.domains[0];
+  if (listed && own)
+    return [
+      {
+        domain: own,
+        name: `${brand} (its own store)`,
+        groups: [],
+        read: listed.readable ? "page" : "link",
+        searchUrl: `https://${own}/search?q={q}`,
+        own: true,
+      },
+      ...ordered,
+    ];
+  if (site?.how === "wikidata" && site.store && site.readable)
+    return [
+      {
+        domain: hostOf(site.store),
+        name: `${brand} (its own store)`,
+        groups: [],
+        read: "page",
+        searchUrl: site.store,
+        sites: site.domains,
+        path: site.path,
+      },
+      ...ordered,
+    ];
+  return ordered;
 }
 
 const holdsCode = (hit: Hit, wanted: Wanted) =>
@@ -168,15 +202,15 @@ export async function findOffers(
     n: number;
     wanted: Wanted;
     words: string;
-    stores: Store[];
-    readable: Store[];
+    stores: ShopStore[];
+    readable: ShopStore[];
     pages: Map<string, string>; // a readable store's product page, by its domain
     snippets: Map<string, { url: string; cents: number; words: string }>; // a store's search-result price
     looked: Set<string>; // the readable stores already searched
     ctx: ScrubContext;
   };
   const plans: Plan[] = products.map((p, n) => {
-    const stores = storesOf(deps.region, need, p.brand);
+    const stores = storesOf(deps.region, need, p.brand, deps.site?.(p.brand) ?? null);
     // the product's own words are product words here: its name, brand and codes never go in the scrub
     const own = `${p.name} ${p.brand} ${p.models.join(" ")}`
       .toLowerCase()
@@ -219,10 +253,11 @@ export async function findOffers(
   const step = (plan: Plan, store: string) =>
     deps.step?.(`Finding offers: ${plan.p.name} (${plan.n + 1} of ${products.length}), searching ${store}`);
   // first, one search for every product, so each has a chance at a price before any has a second: its brand's own store
-  // when the region lists one, else an open search in the region (its hits land on any listed store)
+  // when the region lists one, else an open search in the region (its hits land on any listed store). A store Wikidata
+  // names waits for the second pass, so one that turns readers away never costs a product its open search
   for (const plan of plans) {
     if (spent || !deps.read) break;
-    const own = plan.readable.find((s) => s.name.endsWith("(its own store)"));
+    const own = plan.readable.find((s) => s.own);
     step(plan, own?.name ?? "the web");
     if (own) {
       await look(plan, `"${plan.words}" site:${own.domain}`);
@@ -311,6 +346,9 @@ export async function findOffers(
         read: r.read,
         words: r.words,
         why: r.why,
+        rating: r.rating ?? null,
+        ratings: r.ratings ?? null,
+        material: r.material ?? "",
       });
     }
   }

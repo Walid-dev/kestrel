@@ -41,7 +41,6 @@ export const Category = z.object({
   name: z.string().min(1).max(60),
   words: z.array(z.string()).default([]),
   refreshMonths: z.number().int().min(1).max(60).default(12),
-  listSize: z.number().int().min(3).max(12).default(6),
   criteria: z.array(CriterionShape).min(4).max(7),
   uses: z.record(z.string(), z.record(z.string(), z.number())).default({}),
   implied: z.array(z.object({ when: z.string(), needs: z.array(z.string()) })).default([]),
@@ -161,7 +160,6 @@ export function saveDraft(raw: unknown, known: Category[], dir: string = draftsD
   const parsed = Category.safeParse({
     ...given,
     key,
-    listSize: given.listSize ?? 6,
     criteria: toHundred(criteria as unknown as Criterion[]),
     draft: true,
   });

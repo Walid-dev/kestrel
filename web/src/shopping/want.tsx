@@ -1,13 +1,17 @@
 // A want's page: which one to buy, where, and whether the price is good, without a tap per product. The head says
 // the kind of product, my words, the state and the reach, with Run again and Watch (the top pick, two weeks, daily).
 // While it works, its steps; then Worth knowing (each open question as pills, the default marked assumed, a tap
-// re-ranking at once; my budget and note, changed in a box), the picks (the labelled products as cards: their labels,
-// the model sold here, the first reason, who it's not for, three decisive facts, the best verified offer with its
-// verdict, the reach) and the offers (on the shared list with the offer kind, by product: the read prices, then the
-// stores that are links). The rail holds Ask, the sources and the log. After that block, as wide as the page, the
-// compared list on the shared list (cards on a phone, a table from 64rem), also considered, what was assumed and what
-// would change the pick, and the foot: how it ranks, my mark on the want, its deleted products, Delete. A deleted
-// want says so and offers Restore. A product opens its sheet (?product=, the link a ping opens).
+// re-ranking at once; my budget and note, changed in a box), the sections (a brand want's own pieces first, from its
+// store, with their stock, material and buyers' rating, or why its store gave none and a link to it; on an editors'
+// list one muted line that says so; Best overall, Premium, Best value, Best cheap, then the rest of the list, each
+// finalist once as a card: its labels, the model sold here, the first reason,
+// who it's not for, three decisive facts, the best verified offer with its verdict or where its price comes from, how
+// a list price placed it, the reach; one mode keeps its picks: the product I named, then what compares with it) and the
+// offers (on the shared list with the offer kind, by product: the read prices, then the stores that are links). The
+// rail holds Ask, the sources and the log. After that block, as wide as the page, the compared list folded under
+// "Compare all side by side" (cards on a phone, a table from 64rem), also considered, what was assumed and what would
+// change the pick, and the foot: how it ranks, my mark on the want, its deleted products, Delete. A deleted want says
+// so and offers Restore. A product opens its sheet (?product=, the link a ping opens).
 import { useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { formatMoney, type Row as KindRow } from "../../../src/shared/kinds.ts";
@@ -18,6 +22,7 @@ import {
   type ProductView,
   productRow,
   type SourceRef,
+  sectionsOf,
   VERDICT_WORDS,
   type WantView,
 } from "../../../src/shared/shopping.ts";
@@ -34,13 +39,34 @@ import { Pills } from "../ui/pills.tsx";
 import { RailPart, WithRail } from "../ui/rail.tsx";
 import { SectionHead } from "../ui/section.tsx";
 import { Star } from "../ui/star.tsx";
-import { agoWords, day, doors, MARK, money, plural, priceTone, sentence, useChange, useWant, when } from "./data.ts";
+import {
+  agoWords,
+  besideWords,
+  day,
+  doors,
+  evidenceEnd,
+  MARK,
+  money,
+  plural,
+  priceTone,
+  sentence,
+  useChange,
+  useWant,
+  when,
+} from "./data.ts";
 import { LabelChips, Price, RunAgain, StateChip } from "./parts.tsx";
 import { ProductSheet } from "./product.tsx";
 
 // the steps of a run, in the order it takes them: one product named goes to its offers first
 const COMPARE = ["Understanding", "Searching", "Reading reviews", "Comparing", "Writing", "Checking", "Finding offers"];
 const ONE = ["Understanding", "Finding offers", "Searching", "Reading reviews", "Comparing", "Writing", "Checking"];
+// a brand want finds its store and reads its pieces first
+const BRAND = (brand: string) => [
+  "Understanding",
+  `Finding ${brand}'s store`,
+  `Reading ${brand}'s pieces`,
+  ...COMPARE.slice(1),
+];
 const STARTERS = [
   "Which one should I pick, and why?",
   "Is now a good time to buy?",
@@ -49,6 +75,7 @@ const STARTERS = [
 const TIER: Record<SourceRef["tier"], { label: string; tone: string; hint: string }> = {
   A: { label: "Tier A", tone: "green", hint: "Buys its own units and publishes its numbers" },
   B: { label: "Tier B", tone: "muted", hint: "Tests by hand, without numbers" },
+  E: { label: "Editors", tone: "muted", hint: "Chosen by editors, not tested" },
   C: { label: "Tier C", tone: "orange", hint: "A signal only: never brings a product in" },
 };
 // the defaults of a watch the head starts: two weeks, a check a day, back in stock pings
@@ -169,11 +196,17 @@ function Want({ view: v, onOpen }: { view: WantView; onOpen: (product: string | 
     finalists.find((p) => p.starred) ??
     finalists.find((p) => p.labels.some((l) => l.key === "overall")) ??
     finalists[0];
-  const named = v.need?.mode === "one" ? finalists.find((p) => p.place === 0) : undefined;
+  const one = v.need?.mode === "one";
+  const named = one ? finalists.find((p) => p.place === 0) : undefined;
   const labelled = finalists.filter((p) => p.labels.length > 0 && p !== named);
-  const picks = [...(named ? [named] : []), ...(labelled.length ? labelled : finalists.slice(0, named ? 0 : 3))];
-  // the offers shown are the picks': the products Find offers ran on (the others' are in their sheets)
-  const priced = picks.filter((p) => p.offers.length > 0);
+  // one mode keeps its picks (the product I named, then what the sources compare it with); a compare want's page is in
+  // sections, each finalist once
+  const picks = one
+    ? [...(named ? [named] : []), ...(labelled.length ? labelled : finalists.slice(0, named ? 0 : 3))]
+    : [];
+  const sections = one ? [] : sectionsOf(v);
+  // the offers shown are the labelled products' (the picks', in one mode); the others' are in their sheets
+  const priced = (one ? picks : labelled.length ? labelled : finalists.slice(0, 3)).filter((p) => p.offers.length > 0);
   const failed = [run, watch, mark, answer, removeWant, removeProduct, restoreProduct].find((m) => m.isError);
   const dropProduct = async (p: ProductView) => {
     if (
@@ -286,14 +319,69 @@ function Want({ view: v, onOpen }: { view: WantView; onOpen: (product: string | 
           </section>
         )}
 
+        {/* a compare want's sections, each finalist once; what the list rests on and what the prices let it say above
+            them */}
+        {sections.length > 0 && v.basis === "editors" && (
+          <p className="m-0 text-detail text-muted">
+            Editors' picks, not tested: fewer than three products came from sources that test this kind, so these are
+            ranked by how many editors kestrel trusts picked them.
+          </p>
+        )}
+        {sections.length > 0 && v.pricing && <p className="m-0 text-detail text-muted">{v.pricing}</p>}
+        {/* the brand's pieces with nothing to compare them with: they show alone, and this says why (with no piece
+            either, the empty state below says it, once) */}
+        {sections.length > 0 && finalists.length > 0 && v.result?.empty && (
+          <p className="m-0 text-detail text-muted">{v.result.empty}</p>
+        )}
+        {sections.map((s) => (
+          <section key={s.key} className="grid gap-3" aria-labelledby={`shop-${s.key}`}>
+            <SectionHead
+              id={`shop-${s.key}`}
+              title={s.title}
+              count={s.products.length}
+              hint={
+                s.key === "brand" && !s.products.length && v.brand?.store ? (
+                  <>
+                    {s.hint}{" "}
+                    <a href={v.brand.store} target="_blank" rel="noopener noreferrer" className="cite">
+                      {v.brand.name}'s store ↗
+                    </a>
+                  </>
+                ) : (
+                  s.hint
+                )
+              }
+            />
+            {s.products.length > 0 && (
+              <div className="grid gap-3 md:grid-cols-2">
+                {s.products.map((p) => (
+                  <Pick key={p.id} p={p} v={v} onOpen={() => onOpen(p.id)} onRemove={() => dropProduct(p)} />
+                ))}
+              </div>
+            )}
+          </section>
+        ))}
+
         {priced.length > 0 && <Offers v={v} products={priced} onOpen={onOpen} />}
 
+        {/* no list: the run's own words for what it found and what to try, or a run yet to come */}
         {!finalists.length && v.state === "done" && (
-          <EmptyState title="Nothing compared yet." line="Run again to search the sites that test this kind." />
+          <EmptyState
+            title={v.result?.empty ? "No list for this kind yet." : "Nothing compared yet."}
+            line={v.result?.empty || "Run again to search the sites that test this kind."}
+          />
         )}
       </WithRail>
 
-      {finalists.length > 0 && <Compared v={v} onOpen={onOpen} onRemove={dropProduct} />}
+      {/* the compared list, folded: the sections show each finalist once as the page opens */}
+      {finalists.length > 0 && (
+        <details>
+          <summary className="disclosure">
+            Compare all side by side <span className="font-mono text-small text-muted">{finalists.length}</span>
+          </summary>
+          <Compared v={v} onOpen={onOpen} onRemove={dropProduct} />
+        </details>
+      )}
       <AlsoConsidered v={v} onOpen={onOpen} />
       <Notes v={v} />
 
@@ -407,7 +495,7 @@ function Working({ v }: { v: WantView }) {
         <span className="dot tone-muted" aria-hidden="true" /> Waiting its turn: one want runs at a time.
       </p>
     );
-  const order = v.need?.mode === "one" ? ONE : COMPARE;
+  const order = v.need?.mode === "one" ? ONE : v.need?.brand ? BRAND(v.need.brand) : COMPARE;
   const now = Math.max(
     0,
     order.findIndex((p) => v.step.startsWith(p)),
@@ -587,26 +675,27 @@ function Pick({ p, v, onOpen, onRemove }: { p: ProductView; v: WantView; onOpen:
   const best = p.best;
   const why = p.words.why[0];
   const tone = priceTone(p.verdict?.word);
+  const store = p.offers.find((o) => o.read === "ok");
+  // the decisive facts, when a source gave at least one: an editors' pick has no measures, and a line of dashes says
+  // nothing the list's own line doesn't
+  const facts = topFacts(v);
+  const measured = facts.some((k) => row.values[k] !== null && row.values[k] !== undefined);
+  // with no price of its own, the price line already names the review's list price: the band note would repeat it
+  const listShown = !best && (p.priceFrom === null || p.priceFrom === "usual") && Boolean(p.priceNote);
   return (
     <Card
       title={p.name}
       onOpen={onOpen}
       meta={
         <>
-          <LabelChips labels={p.labels} thin={p.evidence.thin} />
+          <LabelChips labels={p.labels} thin={thin(p, v)} />
           {p.watch && <span className="chip chip-caps tone-yellow">Watching</span>}
           {p.status !== "open" && (
             <span className={`chip chip-caps tone-${MARK[p.status].tone}`}>{MARK[p.status].label}</span>
           )}
         </>
       }
-      end={
-        <span
-          title={`${p.evidence.a} lab (tier A) and ${p.evidence.b} hands-on (tier B) ${plural(p.evidence.sources, "source")}${p.evidence.newest ? `, the newest from ${p.evidence.newest}` : ""}`}
-        >
-          {p.evidence.sources} {plural(p.evidence.sources, "source")}
-        </span>
-      }
+      end={<span title={evidenceEnd(p, v.basis).title}>{evidenceEnd(p, v.basis).words}</span>}
       star={
         <Star
           bare
@@ -635,14 +724,22 @@ function Pick({ p, v, onOpen, onRemove }: { p: ProductView; v: WantView; onOpen:
       )}
       {why && <p className="m-0 text-ink">{why.text}</p>}
       {p.words.notFor && <p className="m-0">Not for: {lower(p.words.notFor.text)}</p>}
-      <p className="m-0 text-small">
-        {topFacts(v).map((k, i) => (
-          <span key={k}>
-            {i > 0 && " · "}
-            <KindFact kind={v.kind} row={row} field={k} />
-          </span>
-        ))}
-      </p>
+      {/* a piece read on the brand's own store: its stock there, and what the page's data says beside the price */}
+      {p.evidence.from === "store" && store && (
+        <p className="m-0 text-small">
+          {sentence([stockWords(store), besideWords(store)].filter(Boolean).join(" · "))}
+        </p>
+      )}
+      {measured && (
+        <p className="m-0 text-small">
+          {facts.map((k, i) => (
+            <span key={k}>
+              {i > 0 && " · "}
+              <KindFact kind={v.kind} row={row} field={k} />
+            </span>
+          ))}
+        </p>
+      )}
       {/* the best verified offer and the deal's word on it, in one line; or why there is no price */}
       <div className="shop-deal">
         {best && p.verdict ? (
@@ -663,6 +760,9 @@ function Pick({ p, v, onOpen, onRemove }: { p: ProductView; v: WantView; onOpen:
             )}
           </p>
         ) : null}
+        {/* placed in its band by a review's list price, as no price in my currency is known: said under the price,
+            unless the price line already names that list price (the product's sheet keeps the note whole) */}
+        {p.bandNote && !listShown && <p className="m-0 text-small">{p.bandNote}</p>}
         <p className="m-0 text-small">
           {best && (
             <>
@@ -687,6 +787,9 @@ function Pick({ p, v, onOpen, onRemove }: { p: ProductView; v: WantView; onOpen:
     </Card>
   );
 }
+
+// thin evidence, a warning on a tested list; on an editors' list every pick is an editor's, so it stays off
+const thin = (p: ProductView, v: WantView) => v.basis === "tested" && p.evidence.thin;
 
 // why a product has no best price: none read, all out of stock, only from a page's words, or none sold new by a store
 const noBest = (p: ProductView) => {
@@ -868,6 +971,7 @@ function OfferLines({ o, currency }: { o: OfferView; currency: string }) {
         ) : null}
         {o.pickup && " · pickup"} · {checked(o)}
       </p>
+      {besideWords(o) && <p className="m-0 text-small">{sentence(besideWords(o))}</p>}
       {o.method === "text" && (
         <p className="m-0 text-small">
           Read from the page's words: <q className="text-ink">{o.words}</q>
@@ -971,8 +1075,8 @@ function Log({ v, onOpen }: { v: WantView; onOpen: (product: string) => void }) 
   );
 }
 
-// the compared list, as wide as the page: the shared list of the want's own kind, its filters and sorts from the
-// criteria; cards on a phone, a table from 64rem (the four criteria that weigh most, all of them from 80rem)
+// the compared list, as wide as the page under its fold: the shared list of the want's own kind, its filters and sorts
+// from the criteria; cards on a phone, a table from 64rem (the four criteria that weigh most, all of them from 80rem)
 function Compared({
   v,
   onOpen,
@@ -987,13 +1091,11 @@ function Compared({
   const state = useKind(v.kind, rows, { find: (r) => `${r.values.name} ${byId.get(r.id)?.brand ?? ""}` });
   const criteria = v.kind.fields.filter((f) => f.key.startsWith("c:"));
   return (
-    <section className="grid gap-3" aria-labelledby="shop-compared">
-      <SectionHead
-        id="shop-compared"
-        title="Compared"
-        count={v.products.length}
-        hint="Every finalist, scored for my answers. A grey ? is a value whose quote sits outside its product's part of the page: it never ranks."
-      />
+    <div className="mt-2 grid gap-3">
+      <p className="m-0 text-small text-muted">
+        Every finalist, scored for my answers. A grey ? is a value whose quote sits outside its product's part of the
+        page: it never ranks.
+      </p>
       <KindFilters state={state} findLabel="Search the products" fold folded />
       {state.shown.length === 0 ? (
         <EmptyState title="No product passes these filters." line="Fewer filters may show some." />
@@ -1011,9 +1113,9 @@ function Compared({
                   <button type="button" className="shop-product-name" onClick={() => onOpen(r.id)}>
                     {String(r.values.name)}
                   </button>
-                  {p && (p.labels.length > 0 || p.evidence.thin) && (
+                  {p && (p.labels.length > 0 || thin(p, v)) && (
                     <span className="flex flex-wrap gap-1">
-                      <LabelChips labels={p.labels} thin={p.evidence.thin} />
+                      <LabelChips labels={p.labels} thin={thin(p, v)} />
                     </span>
                   )}
                 </span>
@@ -1035,7 +1137,7 @@ function Compared({
             const p = byId.get(r.id);
             return p ? (
               <>
-                <LabelChips labels={p.labels} thin={p.evidence.thin} />
+                <LabelChips labels={p.labels} thin={thin(p, v)} />
                 {p.score !== null && (
                   <span className="text-small text-muted">
                     Score <b className="font-mono font-medium text-ink">{Math.round(p.score)}</b>
@@ -1064,7 +1166,7 @@ function Compared({
           removeLabel={(r) => `Delete ${String(r.values.name)}`}
         />
       )}
-    </section>
+    </div>
   );
 }
 

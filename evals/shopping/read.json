@@ -1,7 +1,69 @@
 {
-  "about": "Seven made-up review pages for Read, all about robot vacuums but one. answer: the stand-in's good answer. guard: an answer that breaks a rule (a neighbour's value, a planted product, another kind's products); the code's checks must still pass it. Nothing here is real.",
+  "about": "Eight made-up review pages for Read, all about robot vacuums but one. answer: the stand-in's good answer. guard: an answer that breaks a rule (a neighbour's value, a planted product, another kind's products); the code's checks must still pass it. region: a made-up region whose own shopping desk writes a bare $ for its own dollar. Nothing here is real.",
   "category": "robot-vacuum",
+  "region": {
+    "key": "xx",
+    "currency": "CAD",
+    "reviewSources": [
+      { "host": "shopdesk.example", "tier": "E", "access": "plain", "family": "shopdesk", "groups": ["home"] }
+    ]
+  },
   "cases": [
+    {
+      "name": "an editors' roundup on the region's own shopping desk: a bare $ is the region's dollar, a US$ stays US",
+      "page": {
+        "url": "https://shopdesk.example/best-robot-vacuums-for-pet-hair",
+        "title": "The best robot vacuums for pet hair, picked by our shopping editors",
+        "html": "<html><head><title>The best robot vacuums for pet hair, picked by our shopping editors</title></head><body><h1>The best robot vacuums for pet hair</h1><p>Our shopping editors picked these robot vacuums from what readers bought most this year. We did not test them ourselves.</p><h2>Brisk R7</h2><p>Our editors' favourite robot vacuum for pet hair: $449 at Store A this week.</p><h2>Tidal T9</h2><p>The splurge: it lists at US$799, its price at the US launch.</p><h2>Nimbo Swift</h2><p>The cheap one: C$229, and it still handles hard floors.</p><footer>Made-up shopping desk, made-up page.</footer></body></html>"
+      },
+      "expect": {
+        "products": ["Brisk R7", "Tidal T9", "Nimbo Swift"],
+        "method": { "buysOwn": false, "numbers": false },
+        "prices": {
+          "Brisk R7": { "cents": 44900, "currency": "CAD" },
+          "Tidal T9": { "cents": 79900, "currency": "USD" },
+          "Nimbo Swift": { "cents": 22900, "currency": "CAD" }
+        }
+      },
+      "answer": {
+        "method": { "buysOwn": false, "numbers": false, "date": "2026-11" },
+        "products": [
+          {
+            "name": "Brisk R7",
+            "brand": "Brisk",
+            "models": [],
+            "label": "editors' favourite",
+            "facts": {},
+            "pros": [],
+            "cons": [],
+            "skip": [],
+            "price": { "amount": 449, "currency": "" }
+          },
+          {
+            "name": "Tidal T9",
+            "brand": "Tidal",
+            "models": [],
+            "label": "",
+            "facts": {},
+            "pros": [],
+            "cons": [],
+            "skip": [],
+            "price": { "amount": 799, "currency": "USD" }
+          },
+          {
+            "name": "Nimbo Swift",
+            "brand": "Nimbo",
+            "models": [],
+            "label": "",
+            "facts": {},
+            "pros": [],
+            "cons": [],
+            "skip": [],
+            "price": { "amount": 229, "currency": "CAD" }
+          }
+        ]
+      }
+    },
     {
       "name": "a lab's comparison table and sections",
       "page": {

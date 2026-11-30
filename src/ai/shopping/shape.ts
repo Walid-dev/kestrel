@@ -87,6 +87,7 @@ export const UnderstandAnswer = z.object({
     .nullable()
     .catch(null),
   product: text(120).catch(""),
+  brand: text(60).catch(""),
   hard: tolerant(Hard, 8),
   implied: strings,
   questions: tolerant(

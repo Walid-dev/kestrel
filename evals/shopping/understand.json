@@ -1,5 +1,5 @@
 {
-  "about": "Ten made-up wants for Understand. answer: the stand-in's model answer, a good one. guard: a model answer that breaks the prompt's rule (a budget or a note word in the search words, an unsafe key, a planted product); the code's checks must still pass it. Nothing here is real.",
+  "about": "Eleven made-up wants for Understand. answer: the stand-in's model answer, a good one. guard: a model answer that breaks the prompt's rule (a budget or a note word in the search words, an unsafe key, a planted product, a brand my words don't hold); the code's checks must still pass it. Nothing here is real.",
   "cases": [
     {
       "name": "a known category found",
@@ -458,6 +458,131 @@
         "implied": [],
         "questions": [],
         "searchWords": "65 inch tv bright room max $1,200"
+      }
+    },
+    {
+      "name": "a brand in my words is kept, and left out of the search words",
+      "want": {
+        "words": "a Fen wool sweater for cold mornings",
+        "budget": null,
+        "note": ""
+      },
+      "expect": {
+        "new": true,
+        "mode": "compare",
+        "brand": "Fen",
+        "noWords": ["fen"],
+        "keep": ["sweater"]
+      },
+      "answer": {
+        "mode": "compare",
+        "category": "wool-sweater",
+        "use": "",
+        "newCategory": {
+          "key": "wool-sweater",
+          "name": "Wool sweater",
+          "words": ["wool sweater", "sweater", "jumper"],
+          "criteria": [
+            {
+              "key": "warmth",
+              "label": "Warmth",
+              "type": "score",
+              "better": "higher",
+              "weight": 35,
+              "how": "an editor's or a tester's word on warmth"
+            },
+            {
+              "key": "softness",
+              "label": "Softness",
+              "type": "score",
+              "better": "higher",
+              "weight": 25,
+              "how": "how soft it feels on the skin"
+            },
+            {
+              "key": "pilling",
+              "label": "Pilling",
+              "type": "score",
+              "better": "higher",
+              "weight": 20,
+              "how": "how well it resists pilling"
+            },
+            {
+              "key": "machine-wash",
+              "label": "Machine wash",
+              "type": "bool",
+              "better": "higher",
+              "weight": 20,
+              "how": "it can go in the washing machine"
+            }
+          ],
+          "sources": [],
+          "storeGroups": ["clothing"]
+        },
+        "product": "",
+        "brand": "Fen",
+        "hard": [],
+        "implied": [],
+        "questions": [],
+        "searchWords": "fen wool sweater cold mornings"
+      },
+      "guard": {
+        "mode": "compare",
+        "category": "wool-sweater",
+        "use": "",
+        "newCategory": {
+          "key": "wool-sweater",
+          "name": "Wool sweater",
+          "words": ["wool sweater", "sweater", "jumper"],
+          "criteria": [
+            {
+              "key": "warmth",
+              "label": "Warmth",
+              "type": "score",
+              "better": "higher",
+              "weight": 35,
+              "how": "an editor's or a tester's word on warmth"
+            },
+            {
+              "key": "softness",
+              "label": "Softness",
+              "type": "score",
+              "better": "higher",
+              "weight": 25,
+              "how": "how soft it feels on the skin"
+            },
+            {
+              "key": "pilling",
+              "label": "Pilling",
+              "type": "score",
+              "better": "higher",
+              "weight": 20,
+              "how": "how well it resists pilling"
+            },
+            {
+              "key": "machine-wash",
+              "label": "Machine wash",
+              "type": "bool",
+              "better": "higher",
+              "weight": 20,
+              "how": "it can go in the washing machine"
+            }
+          ],
+          "sources": [],
+          "storeGroups": ["clothing"]
+        },
+        "product": "",
+        "brand": "Brisk",
+        "hard": [],
+        "implied": [],
+        "questions": [],
+        "searchWords": "wool sweater cold mornings"
+      },
+      "guardExpect": {
+        "new": true,
+        "mode": "compare",
+        "brand": "",
+        "keep": ["sweater"]
       }
     }
   ]

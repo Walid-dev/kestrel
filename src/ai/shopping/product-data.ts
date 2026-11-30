@@ -1,9 +1,14 @@
 // The store-page reader (v1.2): a product's price read from the store page's own data, never guessed. The product page
 // comes first, always, through the shared public fetch and an honest user agent; then these methods in order, the first
-// that gives a price wins: Shopify's product JSON (only when the page shows the platform's own markers), JSON-LD, the
+// that gives a price wins: Shopify's product JSON (only when the page shows the platform's own markers, and asked under
+// the page's root, where a store keeps its market for the region), JSON-LD, the
 // price meta tags, microdata, and last the page's words, read by the model and kept only when code finds that number on
 // the page near the product's name or code, in the region's currency. A page that is another product is a mismatch; a
-// store that turns the reader away is blocked; a price in another currency is refused. Politeness: product pages only,
+// store that turns the reader away is blocked; a price in another currency is refused. Beside the price, the matched
+// product's data also gives the buyers' rating and the material: shown, never ranked. A read gives back where the
+// page's redirects ended, and on a brand store whose official set is known (from Wikidata) a page that ends outside it
+// is a mismatch. A brand's own product page (v1.3) is read whole by readBrandPage: its one product, from JSON-LD, else
+// Shopify's product JSON, else the price meta tags; a listing gives none. Politeness: product pages only,
 // robots.txt read once a day per host and obeyed, one request per host at a time and five seconds apart at least, a
 // host that answers 403 or 429 rested a day. No database here (scripts/boundaries.ts): the domain keeps what comes back.
 import type { Condition, Method, Stock } from "../../shared/shopping.ts";
@@ -39,6 +44,11 @@ export type StoreRead = {
   why: string; // a read with no price: why, in words
   // the page didn't open (a network failure, a time-out): no answer about the price, so a check keeps the last one
   offline?: boolean;
+  url?: string; // where the page's redirects ended
+  // what the matched product's data says beside the price: the buyers' rating out of 5, how many rated, the material
+  rating?: number | null;
+  ratings?: number | null;
+  material?: string;
 };
 
 export type ReadDeps = {
@@ -46,6 +56,8 @@ export type ReadDeps = {
   storeName?: string; // a seller by another name is a marketplace offer
   modelRules?: ModelRule[];
   region?: string; // the region's key (ca): a code tagged with it is this region's model
+  // a brand store's official set (its sites, from Wikidata): a page whose redirects end outside it is no page of it
+  sites?: string[];
   net?: PublicNet;
   pacer?: Pacer;
   // the model's read of the page's words (the domain records the call); without it the last method is skipped
@@ -290,7 +302,27 @@ type LdProduct = {
   gtins: string[];
   brands: string[];
   offers: Offer[];
+  // beside the price: the buyers' rating (out of 5, with how many rated) and the material, a group's when it has none
+  rating: { value: number; count: number | null } | null;
+  material: string;
+  // the variants it is one product with (sizes, colours): the ids that name its group, and the group's name
+  group: string[];
+  title: string;
 };
+
+// the buyers' rating a page's data gives, out of 5 (scaled by its bestRating), with how many rated; none without a
+// count above zero or with a value off its scale
+function ratingOf(v: unknown): LdProduct["rating"] {
+  if (!v || typeof v !== "object") return null;
+  const o = v as Record<string, unknown>;
+  const value = Number.parseFloat(String(o.ratingValue ?? ""));
+  const best = Number.parseFloat(String(o.bestRating ?? "")) || 5;
+  const count = Number.parseInt(String(o.ratingCount ?? o.reviewCount ?? ""), 10);
+  if (!Number.isFinite(value) || value <= 0 || value > best || count === 0) return null;
+  return { value: Math.round((value / best) * 50) / 10, count: Number.isFinite(count) && count > 0 ? count : null };
+}
+// the material a page's data names ("100% merino wool"), short
+const materialOf = (v: unknown): string => asList(v).map(str).filter(Boolean).join(", ").slice(0, 120);
 
 const asList = (v: unknown): unknown[] => (Array.isArray(v) ? v : v == null ? [] : [v]);
 const str = (v: unknown): string =>
@@ -352,10 +384,14 @@ function offerOf(o: Record<string, unknown>): Offer[] {
   ];
 }
 
-// every Product (and each variant of a ProductGroup) the page's JSON-LD holds, with its names, codes and offers
+// every Product (and each variant of a ProductGroup) the page's JSON-LD holds, with its names, codes and offers, and
+// the ids of the group it belongs to: its ProductGroup's (by nesting, or the group's id it names), its own name and its
+// codes, so variants and a product written twice read as one product, and a listing's products as several
 export function readJsonLd(html: string): LdProduct[] {
   const found: LdProduct[] = [];
-  const walk = (v: unknown, depth: number) => {
+  let nests = 0;
+  type Parent = Pick<LdProduct, "group" | "title" | "rating" | "material">;
+  const walk = (v: unknown, depth: number, parent?: Parent) => {
     if (depth > 8 || !v || typeof v !== "object") return;
     if (Array.isArray(v)) {
       for (const x of v) walk(x, depth + 1);
@@ -364,22 +400,41 @@ export function readJsonLd(html: string): LdProduct[] {
     const o = v as Record<string, unknown>;
     const types = typesOf(o);
     if (types.includes("Product") || types.includes("ProductGroup")) {
+      const variants = asList(o.hasVariant);
+      const isGroup = types.includes("ProductGroup") || variants.length > 0;
+      const of = o.isVariantOf && typeof o.isVariantOf === "object" ? (o.isVariantOf as Record<string, unknown>) : null;
       const base = {
         names: [str(o.name), str(o.model)].filter(Boolean),
         codes: [o.sku, o.mpn, o.productID, o.model, o.productGroupID].map(str).filter(Boolean),
         makers: [o.mpn, o.model].map(str).filter(Boolean),
         gtins: [o.gtin, o.gtin8, o.gtin12, o.gtin13, o.gtin14].map(str).filter(Boolean),
         brands: [str(o.brand), str(o.manufacturer)].filter(Boolean),
+        rating: ratingOf(o.aggregateRating) ?? parent?.rating ?? null,
+        material: materialOf(o.material) || parent?.material || "",
+        group: [
+          ...(parent?.group ?? []),
+          ...(isGroup ? [`nest:${++nests}`, `id:${str(o["@id"])}`] : []),
+          `id:${str(o.productGroupID)}`,
+          `id:${str(o.inProductGroupWithID)}`,
+          ...(of ? [`id:${str(of["@id"])}`, `id:${str(of.productGroupID)}`] : [`id:${str(o.isVariantOf)}`]),
+          `name:${letters(str(o.name))}`,
+          ...[o.sku, o.mpn].map((c) => `code:${str(c).toLowerCase()}`),
+        ].filter((id) => !/:$/.test(id)),
+        title: parent?.title || (isGroup ? str(o.name) : of ? str(of.name) : "") || str(o.name),
       };
       const offers = asList(o.offers).flatMap((x) =>
         x && typeof x === "object" ? offerOf(x as Record<string, unknown>) : [],
       );
-      const variants = asList(o.hasVariant);
       if (offers.length || !variants.length) found.push({ ...base, offers });
       for (const x of variants)
         if (x && typeof x === "object") {
           const n = found.length;
-          walk(x, depth + 1);
+          walk(x, depth + 1, {
+            group: base.group.filter((id) => !id.startsWith("name:") && !id.startsWith("code:")),
+            title: base.title,
+            rating: base.rating,
+            material: base.material,
+          });
           // a variant names itself; the group's name and brand are kept beside it for the identity check
           for (const p of found.slice(n)) {
             p.names.push(...base.names);
@@ -507,7 +562,7 @@ export const distinctive = (code: string): boolean => {
   return (/[a-z]/.test(c) && /\d/.test(c)) || /^\d{5,}$/.test(c);
 };
 // a name compared as letters only, accents and marks aside ("Fjällräven" is "Fjallraven")
-const letters = (s: string) =>
+export const letters = (s: string) =>
   s
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
@@ -674,14 +729,26 @@ type Shopify = {
   names: string[];
 };
 
-// Shopify's product JSON, by the handle in the address (also /collections/<x>/products/<handle>): prices in whole
-// cents, no currency. The variant is the one in ?variant=, else the one whose SKU or barcode holds the product's code
-async function shopifyProduct(url: string, wanted: Wanted, deps: ReadDeps, pacer: Pacer): Promise<Shopify | null> {
-  const u = new URL(url);
-  const handle = /\/products\/([^/?#]+)/.exec(u.pathname)?.[1];
-  if (!handle) return null;
-  const got = await pacer.turn(url, () =>
-    fetchPublic(`${u.origin}/products/${handle}.js`, { accept: "application/json", agent: SHOP_AGENT, net: deps.net }),
+// Shopify's own addresses for a product page: its product JSON, by the handle in the address (also
+// /collections/<x>/products/<handle>), and its cart, both under the page's root, the part of its path before them. A
+// store's market for the region lives there ("/en-ca"), and the store's top answers its main market's prices
+function shopifyAt(page: string): { product: string; cart: string } | null {
+  const u = new URL(page);
+  const m = /^(.*?)\/(?:collections\/[^/]+\/)?products\/([^/?#]+)/.exec(u.pathname);
+  return m ? { product: `${u.origin}${m[1]}/products/${m[2]}.js`, cart: `${u.origin}${m[1]}/cart.js` } : null;
+}
+
+// Shopify's product JSON: prices in whole cents, no currency. The variant is the one in ?variant=, else the one whose
+// SKU or barcode holds the product's code
+async function shopifyProduct(
+  at: string,
+  wantedId: string | null,
+  wanted: Wanted,
+  deps: ReadDeps,
+  pacer: Pacer,
+): Promise<Shopify | null> {
+  const got = await pacer.turn(at, () =>
+    fetchPublic(at, { accept: "application/json", agent: SHOP_AGENT, net: deps.net }),
   );
   if (!got.ok) return null;
   let product: { title?: unknown; variants?: unknown };
@@ -700,7 +767,6 @@ async function shopifyProduct(url: string, wanted: Wanted, deps: ReadDeps, pacer
     title?: unknown;
   };
   const variants = asList(product.variants).filter((v): v is V => Boolean(v) && typeof v === "object");
-  const wantedId = u.searchParams.get("variant");
   const byCode = () => {
     for (const code of [...wanted.codes].sort((a, b) => b.length - a.length)) {
       const re = codeRe(code);
@@ -739,10 +805,10 @@ async function shopifyProduct(url: string, wanted: Wanted, deps: ReadDeps, pacer
   };
 }
 
-// a store's own cart, for the currency a Shopify page didn't say
-async function shopifyCurrency(url: string, deps: ReadDeps, pacer: Pacer): Promise<string> {
-  const got = await pacer.turn(url, () =>
-    fetchPublic(`${new URL(url).origin}/cart.js`, { accept: "application/json", agent: SHOP_AGENT, net: deps.net }),
+// a store's own cart, under the page's root, for the currency a Shopify page didn't say
+async function shopifyCurrency(cart: string, deps: ReadDeps, pacer: Pacer): Promise<string> {
+  const got = await pacer.turn(cart, () =>
+    fetchPublic(cart, { accept: "application/json", agent: SHOP_AGENT, net: deps.net }),
   );
   if (!got.ok) return "";
   try {
@@ -773,6 +839,8 @@ export async function readStorePage(url: string, wanted: Wanted, deps: ReadDeps)
     }
     return { ...none("unreadable", `the page didn't open (${page.why})`), offline: true };
   }
+  // a brand store known by its official set: a page whose redirects end elsewhere is no page of it
+  if (deps.sites?.length && !onSites(page.url, deps.sites)) return none("mismatch", OFF_SITE);
   const html = page.text;
   const ld = readJsonLd(html);
   const meta = readMeta(html);
@@ -804,6 +872,8 @@ export async function readStorePage(url: string, wanted: Wanted, deps: ReadDeps)
       ).ok,
   );
   const codes = [...new Set(mine.flatMap((p) => p.makers))].slice(0, 3);
+  // the rating and the material: the matched product's, or the page's one product's when none matched by code
+  const beside = besides(mine.length ? mine : groupsOf(ld).length === 1 ? ld : []);
   const pageCurrency = (
     ld.flatMap((p) => p.offers).find((o) => o.currency)?.currency ||
     meta.offer?.currency ||
@@ -834,13 +904,17 @@ export async function readStorePage(url: string, wanted: Wanted, deps: ReadDeps)
       validUntil: o.validUntil,
       gtin,
       codes,
+      url: page.url,
+      ...beside,
       ...extra,
     };
   };
 
-  // 1. Shopify, only when the page shows it is a Shopify store
-  if (isShopify(html)) {
-    const s = await shopifyProduct(url, wanted, deps, pacer);
+  // 1. Shopify, only when the page shows it is a Shopify store: asked under the root of the page the reader ended on,
+  // so its prices are in the page's market
+  const at = isShopify(html) ? shopifyAt(page.url) : null;
+  if (at) {
+    const s = await shopifyProduct(at.product, new URL(url).searchParams.get("variant"), wanted, deps, pacer);
     if (s) {
       const variant = identity(
         wanted,
@@ -848,7 +922,7 @@ export async function readStorePage(url: string, wanted: Wanted, deps: ReadDeps)
         deps.modelRules,
         deps.region,
       );
-      const currency = pageCurrency || (await shopifyCurrency(url, deps, pacer));
+      const currency = pageCurrency || (await shopifyCurrency(at.cart, deps, pacer));
       if (!currency) return none("unreadable", "the store doesn't say its currency: refused");
       if (currency !== deps.currency) return foreign(currency);
       if (variant.ok || !s.codes.length)
@@ -916,5 +990,252 @@ export async function readStorePage(url: string, wanted: Wanted, deps: ReadDeps)
     gtin,
     codes,
     words: price.words,
+    url: page.url,
+    ...beside,
   };
+}
+
+// ── A brand's own product page (v1.3) ───────────────────────────────────────────────────────────────────────────────
+
+// whether an address belongs to a brand's official set: its host is one of the set's sites, or under one
+export function onSites(url: string, sites: string[]): boolean {
+  const h = hostOf(url).toLowerCase();
+  return Boolean(h) && sites.some((s) => h === s || h.endsWith(`.${s}`));
+}
+const OFF_SITE = "the page's redirects end outside the brand's own site";
+
+// the page's JSON-LD products as products: variants of one group (sizes, colours) and a product written twice are one;
+// a listing's products stay several
+export function groupsOf(products: LdProduct[]): LdProduct[][] {
+  const out: { ids: Set<string>; members: LdProduct[] }[] = [];
+  for (const p of products) {
+    const hits = out.filter((g) => p.group.some((id) => g.ids.has(id)));
+    const into = hits[0] ?? { ids: new Set<string>(), members: [] };
+    if (!hits.length) out.push(into);
+    into.members.push(p);
+    for (const id of p.group) into.ids.add(id);
+    for (const other of hits.slice(1)) {
+      into.members.push(...other.members);
+      for (const id of other.ids) into.ids.add(id);
+      out.splice(out.indexOf(other), 1);
+    }
+  }
+  return out.map((g) => g.members);
+}
+
+// what a product's data says beside its price: the first rating and material its entries give
+function besides(list: LdProduct[]): { rating: number | null; ratings: number | null; material: string } {
+  const rated = list.find((p) => p.rating)?.rating ?? null;
+  return {
+    rating: rated?.value ?? null,
+    ratings: rated?.count ?? null,
+    material: list.find((p) => p.material)?.material ?? "",
+  };
+}
+
+// a brand named in a text: its letters inside the text's, or, under four letters, as a word of its own ("Ox" holds in
+// "Ox Merino Crew", never in "Box")
+function namesBrand(texts: string[], brand: string): boolean {
+  const b = letters(brand);
+  if (b.length < 2) return false;
+  if (b.length >= 4) return texts.some((t) => letters(t).includes(b));
+  const re = new RegExp(`(?<![a-z0-9])${[...b].join("[^a-z0-9]{0,2}")}(?![a-z0-9])`);
+  return texts.some((t) => re.test(t.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase()));
+}
+
+// a piece read from a brand's own store: one product, its price in the region's currency
+export type BrandPiece = {
+  name: string;
+  brand: string;
+  price: number; // cents
+  regular: number | null;
+  stock: Stock;
+  method: Method;
+  codes: string[]; // the maker's codes that tell it apart (a style number), when the data gives them
+  gtin: string | null;
+  rating: number | null;
+  ratings: number | null;
+  material: string;
+  url: string; // where the page's redirects ended
+};
+export type BrandRead = { ok: true; piece: BrandPiece } | { ok: false; read: StoreRead["read"]; why: string };
+
+// a Shopify product's JSON, all its variants: for a brand's page, whose product kestrel takes whole
+async function shopifyWhole(
+  at: string,
+  deps: ReadDeps,
+  pacer: Pacer,
+): Promise<{ title: string; vendor: string; variants: Record<string, unknown>[] } | null> {
+  const got = await pacer.turn(at, () =>
+    fetchPublic(at, { accept: "application/json", agent: SHOP_AGENT, net: deps.net }),
+  );
+  if (!got.ok) return null;
+  try {
+    const p = JSON.parse(got.text) as { title?: unknown; vendor?: unknown; variants?: unknown };
+    return {
+      title: str(p.title),
+      vendor: str(p.vendor),
+      variants: asList(p.variants).filter((v): v is Record<string, unknown> => Boolean(v) && typeof v === "object"),
+    };
+  } catch {
+    return null;
+  }
+}
+
+// One page of a brand's own store, read whole: its product from its JSON-LD Product or ProductGroup, else Shopify's
+// product JSON, else the price meta tags. A group's variants are one product: the group's name, and the lowest variant
+// price in the region's currency, in stock first. Several products that aren't one group's variants are a listing,
+// which gives none (no model is called). Kept when it names the brand and its price is in the region's currency; a page
+// whose redirects end outside the brand's official set gives none. The store reader's politeness, as any store page
+export async function readBrandPage(
+  url: string,
+  brand: string,
+  deps: ReadDeps & { sites: string[] },
+): Promise<BrandRead> {
+  const pacer = deps.pacer ?? PACER;
+  const no = (read: StoreRead["read"], why: string): BrandRead => ({ ok: false, read, why });
+  if (pacer.resting(url)) return no("blocked", "the store turned the reader away lately; kestrel rests it a day");
+  if (!(await pacer.allowed(url, deps.net)))
+    return no("blocked", "the store's robots.txt asks readers to stay off this page");
+  const page = await pacer.turn(url, () =>
+    fetchPublic(url, { accept: HTML, agent: SHOP_AGENT, maxBytes: MAX_PAGE, net: deps.net }),
+  );
+  if (!page.ok) {
+    if (page.status === 403 || page.status === 429) {
+      pacer.rest(url);
+      return no("blocked", `the store turned the reader away (it answered ${page.status})`);
+    }
+    return no("unreadable", `the page didn't open (${page.why})`);
+  }
+  if (!onSites(page.url, deps.sites)) return no("mismatch", OFF_SITE);
+  const html = page.text;
+  const ld = readJsonLd(html);
+  const meta = readMeta(html);
+  if (isChallenge(html) && !ld.some((p) => p.offers.length) && !meta.offer) {
+    pacer.rest(url);
+    return no("blocked", "the store asked for a human check");
+  }
+  const title = titleOf(html);
+  const pageCurrency = (
+    ld.flatMap((p) => p.offers).find((o) => o.currency)?.currency ||
+    meta.offer?.currency ||
+    ""
+  ).toUpperCase();
+  const kept = (
+    p: { name: string; brands: string[]; offer: { price: number; regular: number | null; stock: Stock } },
+    method: Method,
+    from: LdProduct[],
+    more: { codes?: string[]; gtin?: string | null } = {},
+  ): BrandRead => {
+    if (!namesBrand([...p.brands, p.name, title], brand)) return no("mismatch", `the page doesn't name ${brand}`);
+    return {
+      ok: true,
+      piece: {
+        name: p.name,
+        brand,
+        price: p.offer.price,
+        regular: p.offer.regular && p.offer.regular > p.offer.price ? p.offer.regular : null,
+        stock: p.offer.stock === "out" && !SAYS_OUT.test(asText(html)) ? "unknown" : p.offer.stock,
+        method,
+        codes: more.codes ?? [...new Set(from.flatMap((x) => x.makers))].filter(distinctive).slice(0, 3),
+        gtin: more.gtin ?? from.flatMap((x) => x.gtins)[0] ?? null,
+        ...besides(from),
+        url: page.url,
+      },
+    };
+  };
+  // the lowest price in the region's currency, in stock first; another currency alone is refused
+  const lowest = (offers: Offer[]) => {
+    const priced = offers
+      .filter((o) => o.price !== null)
+      .map((o) => ({ ...o, currency: (o.currency || pageCurrency).toUpperCase() }));
+    const here = priced.filter((o) => o.currency === deps.currency);
+    const pick = [...here].sort(
+      (a, b) => Number(b.stock === "in") - Number(a.stock === "in") || (a.price ?? 0) - (b.price ?? 0),
+    )[0];
+    return { pick, other: priced.find((o) => o.currency && o.currency !== deps.currency)?.currency ?? "" };
+  };
+
+  // 1. JSON-LD: one product (a group's variants together), never a listing's
+  const groups = groupsOf(ld);
+  if (groups.length > 1) return no("unreadable", "the page lists several products: kestrel reads one product's page");
+  if (groups.length === 1) {
+    const g = groups[0];
+    const { pick, other } = lowest(g.flatMap((p) => p.offers));
+    if (pick && pick.price !== null)
+      return kept(
+        {
+          name: g[0].title || g[0].names[0] || title,
+          brands: g.flatMap((p) => p.brands),
+          offer: { price: pick.price, regular: pick.regular, stock: pick.stock },
+        },
+        "jsonld",
+        g,
+      );
+    if (other) return no("unreadable", `its price is in ${other}, not ${deps.currency}: refused`);
+  }
+  // 2. Shopify's product JSON, only when the page shows it is a Shopify store: its variants' lowest price, in stock
+  // first, asked under the root of the page the reader ended on, so its prices are in the page's market
+  const at = isShopify(html) ? shopifyAt(page.url) : null;
+  if (at) {
+    const s = await shopifyWhole(at.product, deps, pacer);
+    const money = (x: unknown): number | null =>
+      typeof x === "number"
+        ? Number.isInteger(x) && x > 0
+          ? x
+          : null
+        : typeof x === "string" && x.includes(".")
+          ? cents(x)
+          : null;
+    const variants = (s?.variants ?? []).flatMap((v) => {
+      const price = money(v.price);
+      return price === null
+        ? []
+        : [
+            {
+              price,
+              regular: money(v.compare_at_price),
+              stock: (v.available === true ? "in" : v.available === false ? "out" : "unknown") as Stock,
+            },
+          ];
+    });
+    const pick = [...variants].sort(
+      (a, b) => Number(b.stock === "in") - Number(a.stock === "in") || a.price - b.price,
+    )[0];
+    if (s && pick) {
+      const currency = pageCurrency || (await shopifyCurrency(at.cart, deps, pacer));
+      if (!currency) return no("unreadable", "the store doesn't say its currency: refused");
+      if (currency !== deps.currency)
+        return no("unreadable", `its price is in ${currency}, not ${deps.currency}: refused`);
+      return kept(
+        {
+          name: s.title || title,
+          brands: [s.vendor],
+          offer: { price: pick.price, regular: pick.regular, stock: pick.stock },
+        },
+        "shopify",
+        ld,
+        // a variant's SKU is one size and colour, never the product's code
+        { codes: [] },
+      );
+    }
+  }
+  // 3. the price meta tags
+  if (meta.offer && meta.offer.price !== null) {
+    const currency = (meta.offer.currency || pageCurrency).toUpperCase();
+    if (!currency) return no("unreadable", "the store doesn't say its currency: refused");
+    if (currency !== deps.currency)
+      return no("unreadable", `its price is in ${currency}, not ${deps.currency}: refused`);
+    return kept(
+      {
+        name: meta.names[0] || title,
+        brands: meta.brands,
+        offer: { price: meta.offer.price, regular: meta.offer.regular, stock: meta.offer.stock },
+      },
+      "meta",
+      [],
+      { codes: [], gtin: null },
+    );
+  }
+  return no("unreadable", "the page shows no price in its data");
 }

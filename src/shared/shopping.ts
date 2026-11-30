@@ -38,6 +38,9 @@ export type Need = {
   draft: boolean; // a category Understand drafted
   words?: string[]; // the words that name the kind ("robot vacuum", "robovac")
   product: string; // the product my words name, in one mode
+  // the brand my words name when they name no single model ("Fen wool sweater": Fen), "" when none (v1.3); a need card
+  // kept from before has none, and runs as a compare want
+  brand?: string;
   use: string; // a key of uses, or ""
   hard: Hard[];
   implied: string[];
@@ -45,7 +48,6 @@ export type Need = {
   criteria: Criterion[];
   uses: Record<string, Record<string, number>>;
   searchWords: string;
-  listSize: number;
   tags: string[];
   traps: string[];
   sources: string[];
@@ -81,6 +83,9 @@ export type Evidence = {
   sources: number; // independent sources (a family counts once)
   a: number; // tier A among them
   b: number;
+  e?: number; // editors' roundups among them (v1.3)
+  picks?: number; // the independent families among its A, B and E sources: how many picked it
+  from?: "store"; // a brand's piece read from its own store, not from a review (v1.3)
   newest: string | null; // the newest source's date (YYYY-MM)
   thin: boolean; // one independent source only
   old: boolean; // every source older than 12 months or the category's refresh
@@ -88,14 +93,22 @@ export type Evidence = {
   // a list price a testing source states, in the currency its page writes (a US review's in US dollars), with its words
   list?: { price: number; currency: string; ref: string; quote: string };
 };
+// what a list rests on (v1.3): sources that test, or editors' picks where fewer than three products came from testers
+export type Basis = "tested" | "editors";
+// the cheap band and its label keep the key "budget", so the labels kept before v1.3 still read; "Best cheap" is the
+// word on screen. Every label's word lives here: the ranking takes it from this map
 export type LabelKey = "overall" | "value" | "budget" | "premium" | "for";
 export type Label = { key: LabelKey; text: string };
 export const LABEL_WORDS: Record<Exclude<LabelKey, "for">, string> = {
   overall: "Best overall",
   value: "Best value",
-  budget: "Budget",
+  budget: "Best cheap",
   premium: "Premium",
 };
+// where a product's price sits for its kind, against the list's middle price: cheap ("budget"), mid or premium; and
+// by which price it was placed, the region's or a review's list price
+export type Band = "budget" | "mid" | "premium";
+export type BandBy = "region" | "list";
 
 // ── Offers, the deal and the watch ────────────────────────────────────────────────────────────────────────────────
 
@@ -130,6 +143,10 @@ export type OfferView = {
   why: string; // a row that isn't read: why, in words
   seen: string;
   best: boolean; // the lowest verified total, new, sold by the store, in stock online
+  // what the store page's data says beside the price (v1.3): shown, never ranked (a store's own reviews are a signal)
+  rating: number | null; // the buyers' rating, out of 5
+  ratings: number | null; // how many rated
+  material: string;
 };
 
 export type VerdictWord = "history" | "inflated" | "new-low" | "good" | "high" | "typical";
@@ -189,6 +206,9 @@ export type ProductView = {
   price: number | null;
   priceFrom: "offer" | "stock" | "usual" | "snippet" | null;
   priceNote: string; // where a price that isn't the best offer comes from, in words ("" when the best offer shows it)
+  band: Band | null; // where its price sits for the kind: cheap ("budget"), mid or premium; null with no band
+  bandBy: BandBy | null; // the price that placed it: the region's, or a review's list price
+  bandNote: string; // code's words when a list price placed it ("Placed by its US list price: US$449 in …"), else ""
   best: OfferView | null;
   verdict: Verdict | null;
   offers: OfferView[]; // read prices first (by total), then the rest
@@ -201,7 +221,7 @@ export type SourceRef = {
   host: string;
   url: string;
   title: string;
-  tier: "A" | "B" | "C";
+  tier: "A" | "B" | "E" | "C"; // E: an editors' roundup from a host the source file lists
   date: string | null;
   read: "page" | "snippet";
 };
@@ -215,6 +235,22 @@ export type WantResult = {
   notes: string[]; // what the run couldn't do (a reader out of room, a store left unsearched)
   searches: number;
   pages: number;
+  basis?: Basis; // what the list rests on (v1.3); a result kept before has none and reads as tested
+  brand?: BrandResult; // a brand want's store and what reading it gave (v1.3)
+  // a run that found no list, or nothing to compare the brand's pieces with: what it found and what to try, in code's
+  // words ("" or none otherwise)
+  empty?: string;
+};
+
+// a brand want's store (v1.3): the brand as my words name it, its store's front page, how kestrel trusts it (the region
+// file lists it, or Wikidata names it; none: neither, and no store of it is read), its pieces read there, and why none
+// was when none was
+export type BrandResult = {
+  name: string;
+  store: string;
+  how: "region" | "wikidata" | "none";
+  pieces: number;
+  why: string;
 };
 
 export type WantSummary = {
@@ -256,8 +292,138 @@ export type WantView = WantSummary & {
   result: WantResult | null;
   rule: string; // how it ranks, printed on the page
   read: boolean; // kestrel reads store pages itself (shopping.read)
-  pricing: string; // said when best value and budget can't be named for want of prices; "" when they can
+  // what the prices let the list say: prices too close for a band, too few priced alike, list prices placing some
+  // products; "" when there is nothing to say
+  pricing: string;
+  basis: Basis; // what the list rests on: sources that test, or editors' picks
+  brand: BrandResult | null; // a brand want's store and what reading it gave
 };
+
+// ── The want's sections ────────────────────────────────────────────────────────────────────────────────────────────
+
+export type SectionKey = "brand" | "overall" | "premium" | "value" | "cheap" | "rest";
+export type Section = { key: SectionKey; title: string; hint: string; products: ProductView[] };
+type Labelled = Exclude<SectionKey, "rest" | "brand">;
+
+const SECTION_LABEL: Record<Labelled, Exclude<LabelKey, "for">> = {
+  overall: "overall",
+  premium: "premium",
+  value: "value",
+  cheap: "budget",
+};
+const SECTION_HINT: Record<Basis, Record<Exclude<SectionKey, "brand">, string>> = {
+  tested: {
+    overall: "The top score on what matters for this kind, with my answers.",
+    premium: "A third or more above the list's middle price, the best of them first.",
+    value: "The most score per dollar near the top, above the cheap band.",
+    cheap: "A quarter or more under the list's middle price, the best of them first.",
+    rest: "The other finalists, by score: mid-priced, unpriced, best for a need.",
+  },
+  editors: {
+    overall: "The most picks among the editors kestrel trusts: two at least, and more than any other.",
+    premium: "A third or more above the list's middle price, the most picked first.",
+    value: "",
+    cheap: "A quarter or more under the list's middle price, the most picked first.",
+    rest: "The other picks, by how many editors picked them: mid-priced or unpriced.",
+  },
+};
+// what a section's pick is called when an earlier section's card holds its label
+const PICK: Record<Labelled, string> = {
+  overall: "the best overall",
+  premium: "the premium pick",
+  value: "the best value",
+  cheap: "the best cheap one",
+};
+
+// a compare want's page in sections (one mode keeps its picks): each finalist goes to the first section that takes it,
+// in place order within it. In brand mode the brand's own pieces first, in a section named after it, which stays even
+// with none in it, its hint saying why: the products the domain pinned at place 0, every product of the named brand as
+// its letters fold there (an official "The" or company word aside), so the page never judges a brand by other rules
+// (on a compare want only those sit at place 0; the ranking's places start at 1). Best overall; Premium (its label,
+// then the rest of the premium band); Best value; Best cheap (its label, then the rest of the cheap band); then the
+// rest of the list. Any other section with nothing in it stays out. A label held by a product from an earlier section
+// shows as that card's chip, and the later section's hint says so ("The best overall is also the best cheap one").
+// With no best overall no label was earned, and the first section after the brand's says why. In brand mode the bands
+// sit around the brand's own prices: the band sections say "cheaper than" and "dearer than" the brand when the brand's
+// prices placed every product in them
+export function sectionsOf(view: Pick<WantView, "products"> & Partial<Pick<WantView, "basis" | "brand">>): Section[] {
+  const basis = view.basis ?? "tested";
+  const brand = view.brand ?? null;
+  const finalists = view.products;
+  const where = new Map<string, SectionKey>();
+  const take = (key: SectionKey, list: ProductView[]): ProductView[] => {
+    const out: ProductView[] = [];
+    for (const p of list)
+      if (!where.has(p.id)) {
+        where.set(p.id, key);
+        out.push(p);
+      }
+    return out;
+  };
+  const labelled = (key: LabelKey) => finalists.filter((p) => p.labels.some((l) => l.key === key));
+  const banded = (band: Band) => finalists.filter((p) => p.band === band);
+  const pieces = brand ? finalists.filter((p) => p.place === 0) : [];
+  const groups: [SectionKey, ProductView[]][] = [];
+  if (brand) groups.push(["brand", take("brand", pieces)]);
+  groups.push(["overall", take("overall", labelled("overall"))]);
+  groups.push(["premium", take("premium", [...labelled("premium"), ...banded("premium")])]);
+  groups.push(["value", take("value", labelled("value"))]);
+  groups.push(["cheap", take("cheap", [...labelled("budget"), ...banded("budget")])]);
+  groups.push(["rest", take("rest", finalists)]);
+  const cap = (s: string) => `${s.charAt(0).toUpperCase()}${s.slice(1)}`;
+  const unlabelled = finalists.length > pieces.length && !labelled("overall").length;
+  // the brand's own prices placed the band: its pieces have a price, and every banded product in it was placed by one
+  const priced = pieces.some((p) => p.price !== null && p.priceFrom !== "snippet");
+  const aroundBrand = (list: ProductView[]) =>
+    Boolean(brand) && priced && list.every((p) => p.band === null || p.bandBy === "region");
+  const shown = groups.filter(([key, products]) => products.length > 0 || key === "brand");
+  return shown.map(([key, products], i) => {
+    if (key === "brand" && brand) return { key, title: brand.name, hint: brandHint(brand, products), products };
+    const lead = shown.findIndex(([k]) => k !== "brand") === i;
+    // the section's label on a card an earlier section holds, by that section's own pick
+    const holder = key === "rest" || key === "brand" ? undefined : labelled(SECTION_LABEL[key])[0];
+    const elsewhere = holder ? where.get(holder.id) : undefined;
+    const also =
+      key !== "rest" &&
+      key !== "brand" &&
+      holder &&
+      elsewhere &&
+      elsewhere !== key &&
+      elsewhere !== "rest" &&
+      elsewhere !== "brand" &&
+      holder.labels.some((l) => l.key === SECTION_LABEL[elsewhere])
+        ? `${cap(PICK[elsewhere])} is also ${PICK[key]}. `
+        : "";
+    const none =
+      unlabelled && lead
+        ? basis === "editors"
+          ? "No product earned a label: none was picked by two editors and more than the others. "
+          : "No product earned a label: the sources measured too little of what matters. "
+        : "";
+    const around =
+      brand && (key === "premium" || key === "cheap") && aroundBrand(products)
+        ? key === "premium"
+          ? `Dearer than ${brand.name}'s pieces by a third or more, the ${basis === "editors" ? "most picked" : "best of them"} first.`
+          : `Cheaper than ${brand.name}'s pieces by a quarter or more, the ${basis === "editors" ? "most picked" : "best of them"} first.`
+        : "";
+    const title = key === "rest" ? "The rest of the list" : LABEL_WORDS[SECTION_LABEL[key as Labelled]];
+    return {
+      key,
+      title,
+      hint: `${none}${also}${around || SECTION_HINT[basis][key as Exclude<SectionKey, "brand">]}`,
+      products,
+    };
+  });
+}
+
+// the brand's section's hint: where its pieces come from, or why its store gave none
+function brandHint(brand: BrandResult, pieces: ProductView[]): string {
+  const read = pieces.filter((p) => p.evidence.from === "store").length;
+  const picked = pieces.length - read;
+  if (read)
+    return `${brand.name}'s own pieces, read on its store${picked ? ", then those the roundups picked" : ""}; the other brands follow, cheaper and dearer.`;
+  return `${picked ? `${brand.name}'s pieces the roundups picked. ` : ""}${brand.why ? `${brand.why.charAt(0).toUpperCase()}${brand.why.slice(1)}.` : ""}`.trim();
+}
 
 export type WatchedView = {
   product: string;
@@ -281,7 +447,7 @@ export type ShoppingHome = {
 };
 
 export const RANK_RULE =
-  "Ranked by kestrel's own rule: each criterion's measured or stated value from sources that test, weighted for this kind of product and my answers; must-haves checked one by one. Prices, in this order: a store's own page data (in stock, else its price level when out of stock), then a list price a testing review states. A review's list price in another currency only compares with others in that currency, never with my budget; a price only a search result shows is displayed, never ranked. No ads, no affiliate links, no paid ranking.";
+  "Ranked by kestrel's own rule: each criterion's measured or stated value from sources that test, weighted for this kind of product and my answers; must-haves and my budget checked one by one. Up to twelve products, across price bands: a price a quarter or more under the list's middle price is cheap, a third or more over it premium, the rest mid. The middle comes from the region's prices when three products have one, else from the reviews' list prices in one currency, my budget left aside; close prices make no band. Premium and Best cheap are the best of their bands; Best value is the most score per dollar near the top, above the cheap band. Prices, in this order: a store's own page data (in stock, else its price level when out of stock), then a list price a testing review or a listed editor states. A review's list price in another currency only compares with others in that currency, never with my budget, and a label drawn on it says so; a price only a search result shows is displayed, never ranked. Where fewer than three products come from sources that test, the list is editors' picks from editors kestrel lists: ranked by how many independent editors picked each, not scored; Best overall, Premium and Best cheap then need two picks and more than any other, and there is no Best value. A forum, a store's reviews or a listicle from an unknown site never brings a product in. No ads, no affiliate links, no paid ranking.";
 
 // ── The two kinds ──────────────────────────────────────────────────────────────────────────────────────────────────
 

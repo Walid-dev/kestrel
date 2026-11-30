@@ -1,10 +1,15 @@
 // What Shopping's pages read: Shopping's home (the wants, the figures, the watched products and the latest pings), a
-// want's view (its need, questions, finalists and also considered, each with its offers, best price and reach) and a
-// product's; and the re-rank a budget, an answer or new prices start, which writes the ranking back on the products.
+// want's view (its need, questions, finalists and also considered, each with its offers, best price, price band and
+// reach; what the list rests on: tested, or editors' picks; a brand want's store) and a product's; and the re-rank a
+// budget, an answer or new prices start, which writes the ranking back on the products, their bands with it, on the
+// list's own basis, a brand want's own pieces kept first.
 import type { DatabaseSync } from "node:sqlite";
 import { formatMoney } from "../../shared/kinds.ts";
 import {
+  type Basis,
   DATA_METHODS,
+  LABEL_WORDS,
+  type Label,
   type LogLine,
   type OfferView,
   type ProductView,
@@ -16,8 +21,9 @@ import {
   type WantView,
   type WatchedView,
 } from "../../shared/shopping.ts";
+import { isBrand } from "./brands.ts";
 import { sourcesWhy } from "./compose.ts";
-import { deciding, rank, weightsFor } from "./rank.ts";
+import { deciding, LIST, rank, weightsFor } from "./rank.ts";
 import { placeOf, type Region } from "./region.ts";
 import { budgetIn } from "./scrub.ts";
 import {
@@ -111,6 +117,9 @@ export function offerViews(offers: OfferRow[], place: Place = NO_PLACE): OfferVi
       why: o.why,
       seen: o.seen,
       best: best?.id === o.id,
+      rating: o.rating,
+      ratings: o.ratings,
+      material: o.material,
     }));
 }
 
@@ -180,6 +189,21 @@ function priceNote(
   return "";
 }
 
+// how a product was placed in its band when a review's list price placed it, in words from code: its price in the
+// region's currency is unknown, so that list price stands in ("" when the region's price placed it, or none did)
+function bandNote(p: ProductRow, place: Place, sourceHost: (ref: string) => string): string {
+  const list = p.evidence.list;
+  if (p.bandBy !== "list" || !list) return "";
+  const whose = list.currency === "USD" ? "US" : list.currency;
+  const from = sourceHost(list.ref);
+  const price = `${list.currency !== place.currency && list.currency === "USD" ? "US" : ""}${formatMoney(list.price, list.currency)}`;
+  return `Placed by its ${whose} list price: ${price}${from ? ` in ${from}'s review` : ""}`;
+}
+
+// a label kept before v1.3 says "Budget": the key is the same, so it shows today's word
+const labelsOf = (labels: Label[]): Label[] =>
+  labels.map((l) => (l.key === "budget" && l.text === "Budget" ? { ...l, text: LABEL_WORDS.budget } : l));
+
 // the verdict on a product's best price; the deal judge fills it in (verdict.ts)
 export type Judge = (p: ProductRow, offers: OfferRow[], best: OfferRow | null) => Verdict | null;
 const NO_JUDGE: Judge = () => null;
@@ -226,7 +250,7 @@ export function productView(
     brand: p.brand,
     models: p.models,
     facts: p.facts,
-    labels: p.labels,
+    labels: labelsOf(p.labels),
     score: p.score,
     place: p.place,
     out: p.out,
@@ -243,6 +267,9 @@ export function productView(
     price,
     priceFrom: from,
     priceNote: priceNote(p, got, place, host),
+    band: p.band,
+    bandBy: p.bandBy,
+    bandNote: bandNote(p, place, host),
     best: views.find((o) => o.best) ?? null,
     verdict: best ? judge(p, offers, best) : null,
     offers: views,
@@ -268,18 +295,38 @@ export function rerank(db: DatabaseSync, wantId: string, place: Place = NO_PLACE
   const w = getWant(db, wantId);
   if (!w?.need) return;
   const products = productsOf(db, wantId).filter((p) => p.out !== DROPPED);
+  // a brand want's own pieces (from its store or a roundup) stay first, out of the ranking; their prices are the bands'
+  // middle, and they take their places from the list's twelve
+  const pinned = pinnedOf(w, products);
+  const priceOfP = (p: ProductRow) => rankingPrice(priceOf(p, offersOf(db, p.id), place));
   const ranked = rank(
     w.need,
     w.answers,
-    products.map((p) => ({
-      id: p.id,
-      facts: p.facts,
-      evidence: p.evidence,
-      price: rankingPrice(priceOf(p, offersOf(db, p.id), place)),
-      other: otherPrice(p, place.currency),
-    })),
+    products
+      .filter((p) => !pinned.includes(p))
+      .map((p) => ({
+        id: p.id,
+        facts: p.facts,
+        evidence: p.evidence,
+        price: priceOfP(p),
+        other: otherPrice(p, place.currency),
+      })),
     budgetOf(w),
+    {
+      basis: basisOf(w),
+      ...(pinned.length
+        ? {
+            middle: {
+              region: pinned.flatMap((p) => priceOfP(p) ?? []),
+              list: pinned.flatMap((p) => otherPrice(p, place.currency) ?? []),
+            },
+            list: LIST - pinned.length,
+          }
+        : {}),
+    },
   );
+  for (const p of pinned)
+    setRank(db, p.id, { score: null, place: 0, labels: [], out: "", flags: [], band: null, bandBy: null });
   // a want that names one product keeps it first, whatever its score: its offers are what I asked for
   const named = w.need.mode === "one" ? namedProduct(products, w.need.product) : undefined;
   for (const r of ranked) setRank(db, r.id, r.id === named?.id ? { ...r, place: 0, out: "" } : r);
@@ -304,6 +351,16 @@ export function rerank(db: DatabaseSync, wantId: string, place: Place = NO_PLACE
       now,
     );
 }
+
+// what a want's list rests on: the run's basis; a result kept before v1.3 has none and reads as tested
+export const basisOf = (w: Pick<WantRow, "result">): Basis => w.result?.basis ?? "tested";
+
+// a brand want's own pieces: every product of the named brand, from its store or from a roundup (a compare want whose
+// need card names a brand; one kept from before v1.3 names none)
+export const pinnedOf = <T extends { brand: string; out: string }>(w: Pick<WantRow, "need">, products: T[]): T[] => {
+  const brand = w.need?.mode === "compare" ? (w.need.brand ?? "") : "";
+  return brand ? products.filter((p) => p.out !== DROPPED && isBrand(p.brand, brand)) : [];
+};
 
 // the product a one-mode want names, by its name
 export function namedProduct<T extends { name: string }>(products: T[], name: string): T | undefined {
@@ -352,7 +409,8 @@ function summaryOf(w: WantRow, views: ProductView[], place: Place): WantSummary 
           verdict: lead.verdict?.word ?? null,
         }
       : null,
-    picks: finalists.flatMap((p) => p.labels.map((l) => ({ label: l.text, name: p.name }))),
+    // each product once, by its first label: "Best overall · Premium" is one pick, not two
+    picks: finalists.flatMap((p) => (p.labels[0] ? [{ label: p.labels[0].text, name: p.name }] : [])),
     compared: finalists.length,
     storesRead: stores((o) => o.read === "ok"),
     blocked: stores((o) => o.read === "blocked"),
@@ -395,6 +453,8 @@ export function wantView(db: DatabaseSync, id: string, opts: ViewOpts = {}): Wan
           notes: w.result.notes,
           searches: w.result.searches,
           pages: w.result.pages,
+          basis: basisOf(w),
+          ...(w.result.empty ? { empty: w.result.empty } : {}),
         }
       : null,
     rule: RANK_RULE,
@@ -403,39 +463,63 @@ export function wantView(db: DatabaseSync, id: string, opts: ViewOpts = {}): Wan
       views.filter((p) => p.place !== null && !p.out),
       place.currency,
     ),
+    basis: basisOf(w),
+    brand: w.result?.brand ?? null,
   };
 }
 
-// best value and budget need prices: said plainly when too few finalists have one the ranking reads (a store page's,
-// a review's list price in the region's currency), and when Best value compares another currency's list prices
+// what the prices let the list say, in code's words: when the prices sit too close for a band, when fewer than three
+// share a scale (Premium and Best cheap need three priced alike), when nothing is priced, and when the reviews' list
+// prices in another currency place some products or name Best value: those prices never meet my budget
 function pricingLine(finalists: ProductView[], currency: string): string {
-  if (finalists.length < 2) return "";
   const n = finalists.length;
-  const priced = finalists.filter((p) => p.price !== null && p.priceFrom !== "snippet").length;
-  if (priced >= 2) return "";
-  const other = finalists.filter(
-    (p) => (p.price === null || p.priceFrom === "snippet") && p.evidence.list && p.evidence.list.currency !== currency,
-  );
-  const cur = other[0]?.evidence.list?.currency ?? "";
-  const snippets = finalists.some((p) => p.priceFrom === "snippet")
-    ? " A price only a search result shows is on its card, never ranked."
-    : "";
+  if (n < 2) return "";
+  const out: string[] = [];
+  const regional = finalists.filter((p) => p.price !== null && p.priceFrom !== "snippet").length;
+  const foreign = new Map<string, number>();
+  for (const p of finalists)
+    if (p.evidence.list && p.evidence.list.currency !== currency)
+      foreign.set(p.evidence.list.currency, (foreign.get(p.evidence.list.currency) ?? 0) + 1);
+  const [cur, listed] = [...foreign.entries()].sort((a, b) => b[1] - a[1])[0] ?? ["", 0];
   const whose = cur === "USD" ? "US" : cur;
-  if (finalists.some((p) => p.labels.some((l) => l.key === "value" && l.text !== "Best value")))
-    return `Best value compares the reviews' ${whose} list prices: no ${currency} price is known for these products yet. Budget waits for ${currency} prices, since my budget is in ${currency}.${snippets}`;
-  if (priced === 0 && other.length >= 2)
-    return `Only the reviews' ${whose} list prices are known here. Budget needs ${currency} prices, since my budget is in ${currency}; Best value needs two products near the top priced alike.${snippets}`;
-  return priced === 0
-    ? `Best value and Budget need prices, and none kestrel could read is known for these products yet: no store page it could read and no review gave one in ${currency}.${snippets}`
-    : `Best value and Budget need prices, and only ${priced} of these ${n} products has one so far.${snippets}`;
+  const banded = finalists.filter((p) => p.band !== null);
+  if (banded.length && banded.every((p) => p.band === "mid"))
+    out.push("The prices sit close together, so no Premium or Best cheap stands out.");
+  else if (!banded.length && regional + listed === 0)
+    out.push(
+      "Premium, Best cheap and Best value need prices, and none kestrel could read is known for these products yet: no store page it could read and no review gave one.",
+    );
+  else if (!banded.length && n >= 3) {
+    const has = (k: number, what: string) => `${k} ${k === 1 ? "has" : "have"} ${what}`;
+    const parts = [
+      regional ? has(regional, `a ${currency} price`) : "",
+      listed ? (regional ? `${listed} a ${whose} list price` : has(listed, `a ${whose} list price`)) : "",
+    ].filter(Boolean);
+    out.push(`Premium and Best cheap need three of these products priced alike; so far ${parts.join(" and ")}.`);
+  }
+  const byList = banded.filter((p) => p.bandBy === "list").length;
+  if (byList)
+    out.push(
+      `${byList === 1 ? "One product is" : `${byList} products are`} placed by the reviews' ${whose} list prices: no ${currency} price is known for ${byList === 1 ? "it" : "them"} yet. My budget is checked against ${currency} prices only.`,
+    );
+  else if (finalists.some((p) => p.labels.some((l) => l.key === "value" && l.text !== LABEL_WORDS.value)))
+    out.push(
+      `Best value compares the reviews' ${whose} list prices: no ${currency} price is known for these products yet. My budget is checked against ${currency} prices only.`,
+    );
+  if (finalists.some((p) => p.priceFrom === "snippet"))
+    out.push("A price only a search result shows is on its card, never ranked.");
+  return out.join(" ");
 }
 
-// the questions whose answer moves the top pick, on the products as ranked now (the named one left out in one mode: it
-// leads whatever the answers); null before there is a list to move
+// the questions whose answer moves the top pick, on the products as ranked now (the named one left out in one mode, a
+// brand want's own pieces in brand mode: they lead whatever the answers); null before there is a list to move. On an
+// editors' list nothing is weighed, so no answer moves anything: none, never null (null would mark every question as
+// one that moves the top pick)
 function decidingOf(w: WantRow, views: ProductView[], currency: string): Set<string> | null {
-  if (!w.need?.questions.length) return new Set();
+  if (!w.need?.questions.length || basisOf(w) === "editors") return new Set();
   const named = w.need.mode === "one" ? namedProduct(views, w.need.product) : undefined;
-  const ranked = views.filter((p) => p.out !== DROPPED && p !== named);
+  const pinned = pinnedOf(w, views);
+  const ranked = views.filter((p) => p.out !== DROPPED && p !== named && !pinned.includes(p));
   if (!ranked.some((p) => p.score !== null)) return null;
   return deciding(
     w.need,

@@ -215,3 +215,67 @@ test("the run's search cap leaves the stores after it unsearched, each with its 
   const none = await findOffers(off.db, [q], MADE_UP_NEED, { ...off.deps, read: false });
   assert.deepEqual([none.links, off.asked.length], [6, 0]);
 });
+
+test("a verified brand store is searched in the second pass and read; a look-alike, another region's page or a redirect off its set never counts", async () => {
+  const { db, want, deps, asked, fetched } = setup();
+  const [p] = productsOf(db, want);
+  const reach: Reach = { resolve: async () => ["93.184.215.14"], head: async () => ({ status: 200, location: null }) };
+  const pages: Record<string, { status?: number; location?: string; body?: string }> = {
+    "https://brisk.example/xx/en/p/r7-c": { body: fixture("jsonld-sale.html") },
+  };
+  const get = (async (input: string | URL | Request) => {
+    const url = String(input);
+    fetched.push(url);
+    const page = pages[url];
+    if (!page) return new Response("", { status: 404 });
+    return new Response(page.body ?? "", {
+      status: page.status ?? 200,
+      headers: page.location ? { location: page.location } : {},
+    });
+  }) as typeof fetch;
+  const site = {
+    brand: "Brisk",
+    how: "wikidata" as const,
+    store: "https://brisk.example/xx/en/",
+    domains: ["brisk.example"],
+    path: "/xx/en/",
+    local: true,
+    readable: true,
+    checked: "2026-11-25T12:00:00.000Z",
+  };
+  const brand: OfferDeps = {
+    ...deps,
+    site: (b) => (b === "Brisk" ? site : null),
+    search: async (q) => {
+      asked.push(q);
+      if (q.includes("site:brisk.example"))
+        return [
+          { title: "Brisk R7-C | Brisk US", url: "https://brisk.example/us/en/p/r7-c", snippet: "" },
+          { title: "Brisk R7-C | Brisk deals", url: "https://brisk-deals.example/p/r7-c", snippet: "" },
+          { title: "Brisk R7-C | Brisk", url: "https://brisk.example/xx/en/p/r7-c", snippet: "" },
+        ];
+      return q.includes("site:") ? [] : [{ title: "Brisk R7 by Brisk", url: "https://brisk.example/r7", snippet: "" }];
+    },
+    readPage: (url, wanted, s) =>
+      readStorePage(url, wanted, {
+        currency: "CAD",
+        storeName: s.name,
+        net: { reach, fetch: get },
+        pacer: new Pacer({ sleep: async () => {} }),
+        ...(s.sites ? { sites: s.sites } : {}),
+      }),
+  };
+  await findOffers(db, [p], MADE_UP_NEED, brand);
+  // the first pass is the open search, never the brand's store; the store is searched in the second, before the others
+  assert.equal(asked[0], '"Brisk R7-C"');
+  assert.equal(asked[1], '"Brisk R7-C" site:brisk.example');
+  const row = () => offersOf(db, p.id).find((o) => o.store === "brisk.example");
+  // only its page under the region's path was read; its row is read like any store's
+  assert.deepEqual([row()?.url, row()?.read, row()?.price], ["https://brisk.example/xx/en/p/r7-c", "ok", 44999]);
+  assert.ok(!fetched.some((u) => u.includes("/us/en/") || u.includes("brisk-deals") || u.endsWith("/r7")));
+  // the same page, moved off the brand's official set: a mismatch, never a price
+  pages["https://brisk.example/xx/en/p/r7-c"] = { status: 301, location: "https://brisk-outlet.example/p/r7-c" };
+  pages["https://brisk-outlet.example/p/r7-c"] = { body: fixture("jsonld-sale.html") };
+  await findOffers(db, [p], MADE_UP_NEED, brand);
+  assert.deepEqual([row()?.read, row()?.why], ["mismatch", "the page's redirects end outside the brand's own site"]);
+});

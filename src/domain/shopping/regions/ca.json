@@ -3,6 +3,7 @@
   "name": "Canada",
   "currency": "CAD",
   "searchWords": "canada",
+  "wikidata": "Q16",
   "stores": [
     {
       "domain": "costco.ca",
@@ -262,6 +263,54 @@
       "tier": "A",
       "access": "paywalled",
       "how": "buys and tests products; its ratings behind a paywall"
+    },
+    {
+      "host": "ca.style.yahoo.com",
+      "tier": "E",
+      "access": "plain",
+      "family": "yahoo",
+      "groups": ["clothing", "outerwear", "footwear", "bags", "beauty", "home", "bedding", "kitchen", "toys"],
+      "how": "Canadian shopping editors, CAD prices"
+    },
+    {
+      "host": "ellecanada.com",
+      "tier": "E",
+      "access": "plain",
+      "family": "elle-canada",
+      "groups": ["clothing", "outerwear", "footwear", "bags", "beauty", "jewelry"],
+      "how": "a writer's picks, Canadian labels"
+    },
+    {
+      "host": "globalnews.ca",
+      "tier": "E",
+      "access": "plain",
+      "family": "corus",
+      "groups": ["clothing", "outerwear", "footwear", "home", "bedding", "kitchen", "beauty"],
+      "how": "its shopping desk, CAD prices"
+    },
+    {
+      "host": "houseandhome.com",
+      "tier": "E",
+      "access": "plain",
+      "family": "house-and-home",
+      "groups": ["home", "bedding", "furniture", "kitchen"],
+      "how": "Canada's main decor title"
+    },
+    {
+      "host": "runningmagazine.ca",
+      "tier": "E",
+      "access": "plain",
+      "family": "gripped",
+      "groups": ["footwear"],
+      "how": "its buyer's guides"
+    },
+    {
+      "host": "sharpmagazine.com",
+      "tier": "E",
+      "access": "plain",
+      "family": "sharp",
+      "groups": ["watches", "clothing", "footwear", "beauty"],
+      "how": "Canadian men's style"
     }
   ]
 }

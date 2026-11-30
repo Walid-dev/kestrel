@@ -3,7 +3,6 @@
   "name": "Headphones",
   "words": ["headphones", "earbuds", "earphones", "headset", "noise cancelling", "noise-cancelling"],
   "refreshMonths": 12,
-  "listSize": 8,
   "criteria": [
     {
       "key": "anc",

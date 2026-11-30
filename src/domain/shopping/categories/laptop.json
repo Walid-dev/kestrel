@@ -3,7 +3,6 @@
   "name": "Laptop",
   "words": ["laptop", "notebook", "ultrabook", "macbook", "chromebook"],
   "refreshMonths": 9,
-  "listSize": 8,
   "criteria": [
     {
       "key": "performance",

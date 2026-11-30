@@ -119,11 +119,25 @@ reading width is 720.
   Activity log too, never purple. `.money` is the pay or price pill
   (Mono 500 12, 22 tall) in the money scale's tone. A listing the rules set aside leads its card's head with its
   reason, in the Left out stage's grey ("Left out · US only"), until a stage is pressed. A filter's All comes first.
-  Shopping's labels (best overall, best value, budget, premium, best for a need) are one meaning, a role kestrel gave,
+  Shopping's labels (Best overall, Premium, Best value, Best cheap, best for a need; "Best cheap", never "Budget",
+  since my budget is on the same page) are one meaning, a role kestrel gave,
   so one colour: Shopping's violet, the words telling them apart, best overall the filled chip (`.chip-fill`: the tone
   as its ground, the page's ink as its words); thin evidence is orange, a warning. A price's `.money` pill and its
   verdict's chip take their tone from one map (`priceTone`, `web/src/shopping/data.ts`), so a price never shows two
-  tones: a new low great, good good, typical fair, high and inflated poor, not enough history grey.
+  tones: a new low great, good good, typical fair, high and inflated poor, not enough history grey. A compare want's
+  page is in sections by price tier: Best overall, Premium, Best value, Best cheap, then the rest of the list, each a
+  `SectionHead` (its count, one hint) over its products as cards, two columns from `md`; each finalist shows once
+  (`sectionsOf`, `src/shared/shopping.ts`), an empty section stays out, and the side-by-side table folds under
+  "Compare all side by side". A card a review's list price placed says so under its price note. The sources' tier
+  chips: Tier A green (measured), Tier B and Editors grey (not measured: a hands-on test, an editors' pick, "Chosen by
+  editors, not tested"), Tier C orange (a signal only). An editors' list says so in one muted line above the sections,
+  a card's end says how many picked it ("2 editors"), and the thin-evidence chip stays off there (every pick is an
+  editor's). An offer row shows the buyers' rating and the material when the store page's data gives them, in words
+  on the small step ("Rated 4.6 of 5 by 128 · 100% merino wool"): shown, never ranked. A brand want's page starts
+  with the brand's own section, titled with its name: its pieces read on its store as the same cards, each with its
+  stock, material and buyers' rating there and "its own store" at its end; when its store gave none, the section stays,
+  its hint says why and links the store's front page. Its Premium and Best cheap hints then say "dearer than" and
+  "cheaper than" the brand's pieces. A want with no list shows the run's own words in its empty state.
 - `Dialog` (`web/src/ui/dialog.tsx`) — every box: a native dialog opened with `showModal`, 440 wide (900 with `wide`),
   radius 14, its title on the section step. Props: `open`, `onClose`, `title`, `eyebrow`, `children`, `actions` (the
   main action last), `wide`, `busy`, `alert`. Esc, Back, a tap outside and ✕ close it; typed words stay; focus returns

@@ -1,12 +1,16 @@
 // A made-up want for the tests, the development seed and the screen checks: a robot vacuum compared on six criteria,
-// eight fictional products from .example sources, offers in every read state and 40 days of readings. Nothing here
-// is real: the brands, the stores, the numbers and the quotes are invented.
+// nine fictional products from .example sources, priced across the price bands (cheap, mid and premium), three with a
+// US review's list price beside their Canadian one and one known by its US list price alone, offers in every read state
+// and 40 days of readings. And a second (v1.3): a brand's wool sweater on editors' picks, the brand's two pieces read
+// on its own store first, the other brands in bands around their prices. Nothing here is real: the brands, the stores,
+// the numbers and the quotes are invented.
 import type { DatabaseSync } from "node:sqlite";
 import type { Need, SourceRef } from "../../shared/shopping.ts";
 import {
   addLog,
   addWant,
   type Kept,
+  NO_EVIDENCE,
   NO_WORDS,
   type OfferInput,
   type ProductInput,
@@ -63,7 +67,6 @@ export const MADE_UP_NEED: Need = {
   ],
   uses: { carpet: { "pickup-carpet": 35, tangle: 15 } },
   searchWords: "robot vacuum pet hair",
-  listSize: 8,
   tags: ["mains-powered"],
   traps: ["the same line sold under a value brand is not the same product"],
   sources: ["labs.example", "handson.example"],
@@ -101,12 +104,14 @@ export const MADE_UP_SOURCES: SourceRef[] = [
   },
 ];
 
+// usd: a list price a US review states, in US cents
 type Made = {
   name: string;
   brand: string;
   models: string[];
   facts: [string, number | boolean, string?][];
   usual?: number;
+  usd?: number;
 };
 const MADE: Made[] = [
   {
@@ -121,6 +126,7 @@ const MADE: Made[] = [
       ["noise", 64],
       ["mop", true],
     ],
+    usd: 49900,
   },
   {
     name: "Fen Clean 3",
@@ -132,9 +138,10 @@ const MADE: Made[] = [
       ["tangle", 90],
       ["battery", 150],
       ["noise", 61],
-      ["mop", false],
+      ["mop", true],
     ],
     usual: 39900,
+    usd: 37900,
   },
   {
     name: "Orla S20",
@@ -176,6 +183,7 @@ const MADE: Made[] = [
       ["mop", true],
     ],
     usual: 89900,
+    usd: 79900,
   },
   {
     name: "Brisk R5",
@@ -219,6 +227,21 @@ const MADE: Made[] = [
     ],
     usual: 26900,
   },
+  // no Canadian price anywhere: a US review's list price places it in its band, and its card says so
+  {
+    name: "Vela V2",
+    brand: "Vela",
+    models: ["V2-US"],
+    facts: [
+      ["pickup-carpet", 91],
+      ["pickup-hard", 92],
+      ["tangle", 84],
+      ["battery", 190],
+      ["noise", 65],
+      ["mop", true],
+    ],
+    usd: 109900,
+  },
 ];
 
 const UNIT: Record<string, string> = { battery: "min", noise: "dB" };
@@ -253,10 +276,13 @@ export const madeUpProducts = (): ProductInput[] =>
       thin: false,
       old: false,
       refs: ["s1", "s2"],
+      ...(m.usd
+        ? { list: { price: m.usd, currency: "USD", ref: "s1", quote: `${m.name}: US$${m.usd / 100} at its US launch` } }
+        : {}),
     },
   }));
 
-// Brisk R7's offers, one in each read state; the other products get one data price each
+// Brisk R7's offers, one in each read state; the next seven products get one data price each, and Vela V2 none
 const R7_OFFERS: OfferInput[] = [
   {
     store: "store-a.example",
@@ -377,7 +403,7 @@ export function seedMadeUpWant(db: DatabaseSync, now = new Date("2026-11-25T12:0
       saveOffer(db, ids[0], { ...o, price }, new Date(now.getTime() - day * 86_400_000));
     }
   }
-  ids.slice(1).forEach((pid, i) => {
+  ids.slice(1, 8).forEach((pid, i) => {
     const price = [41900, 52900, 21900, 84900, 27900, 13900, 25900][i];
     saveOffer(
       db,
@@ -402,7 +428,197 @@ export function seedMadeUpWant(db: DatabaseSync, now = new Date("2026-11-25T12:0
       now,
     );
   });
-  addLog(db, id, { kind: "run", text: "Compared 8 products from 2 sources; 1 store read, 1 blocked, 1 link" }, now);
+  addLog(db, id, { kind: "run", text: "Compared 9 products from 2 sources; 1 store read, 1 blocked, 1 link" }, now);
+  rerank(db, id);
+  return id;
+}
+
+// ── The brand want (v1.3) ──────────────────────────────────────────────────────────────────────────────────────────
+
+// a wool sweater, named with a brand: nobody lab-tests sweaters, so the list is the editors' picks, and the brand's own
+// pieces come first, read on its store
+export const MADE_UP_SWEATER_NEED: Need = {
+  mode: "compare",
+  category: "wool-sweater",
+  name: "Wool sweater",
+  draft: true,
+  words: ["wool sweater", "sweater", "jumper"],
+  product: "",
+  brand: "Fen",
+  use: "",
+  hard: [],
+  implied: [],
+  questions: [],
+  criteria: [
+    { key: "warmth", label: "Warmth", type: "score", better: "higher", weight: 35 },
+    { key: "softness", label: "Softness", type: "score", better: "higher", weight: 25 },
+    { key: "pilling", label: "Pilling", type: "score", better: "higher", weight: 20 },
+    { key: "machine-wash", label: "Machine wash", type: "bool", better: "higher", weight: 20 },
+  ],
+  uses: {},
+  searchWords: "wool sweater",
+  tags: [],
+  traps: [],
+  sources: [],
+  storeGroups: ["clothing"],
+  refreshMonths: 12,
+};
+const SWEATER_SOURCES: SourceRef[] = [
+  {
+    ref: "s1",
+    host: "style-one.example",
+    url: "https://style-one.example/best-wool-sweaters",
+    title: "The wool sweaters our editors wear",
+    tier: "E",
+    date: "2026-11",
+    read: "page",
+  },
+  {
+    ref: "s2",
+    host: "style-two.example",
+    url: "https://style-two.example/wool-sweaters",
+    title: "Wool sweaters to buy now",
+    tier: "E",
+    date: "2026-10",
+    read: "page",
+  },
+  {
+    ref: "s3",
+    host: "desk.example",
+    url: "https://desk.example/sweaters",
+    title: "Our shopping desk's warmest sweaters",
+    tier: "E",
+    date: "2026-11",
+    read: "page",
+  },
+];
+// the brand's two pieces, read on its own store with their rating and material
+const PIECES = [
+  {
+    name: "Fen Merino Crew",
+    slug: "merino-crew",
+    price: 12_900,
+    rating: 4.6,
+    ratings: 128,
+    material: "100% merino wool",
+  },
+  {
+    name: "Fen Cable Crew",
+    slug: "cable-crew",
+    price: 14_900,
+    rating: 4.4,
+    ratings: 52,
+    material: "merino wool and nylon",
+  },
+];
+// the other brands, by the editors that picked them (refs) and the Canadian price a review states
+const PICKED: { name: string; brand: string; refs: string[]; usual: number | null; quote: string }[] = [
+  {
+    name: "Brisk Cable Knit",
+    brand: "Brisk",
+    refs: ["s1", "s2", "s3"],
+    usual: 16_500,
+    quote: "Our editors' favourite for cold mornings.",
+  },
+  { name: "Tidal Shetland", brand: "Tidal", refs: ["s1", "s2"], usual: 42_000, quote: "The one to splurge on." },
+  { name: "Vela Cashmere Crew", brand: "Vela", refs: ["s2"], usual: 28_900, quote: "Cashmere that holds its shape." },
+  { name: "Nimbo Lambswool", brand: "Nimbo", refs: ["s2", "s3"], usual: 5_900, quote: "Warm for very little." },
+  { name: "Orla Merino V", brand: "Orla", refs: ["s3"], usual: 8_900, quote: "A thin one for layering." },
+  { name: "Kova Merino Zip", brand: "Kova", refs: ["s1"], usual: null, quote: "A zip neck for the office." },
+];
+
+// the brand want, written into a database: its need card, the brand's two pieces with their store's offers, the
+// editors' picks, and the result that says what the list rests on and how the brand's store was found. Returns its id
+export function seedMadeUpBrandWant(db: DatabaseSync, now = new Date("2026-11-29T12:00:00Z")): string {
+  const id = addWant(db, { words: "a Fen wool sweater", budget: null, note: "" }, now);
+  const result: Kept = {
+    assumptions: [],
+    changeIf: [],
+    conflicts: [],
+    before: [],
+    checked: true,
+    notes: [],
+    searches: 10,
+    pages: 3,
+    basis: "editors",
+    brand: { name: "Fen", store: "https://fen.example/ca/en/", how: "wikidata", pieces: 2, why: "" },
+    sources: SWEATER_SOURCES,
+  };
+  updateWant(
+    db,
+    id,
+    { state: "done", step: "", need: MADE_UP_SWEATER_NEED, result, ran: now.toISOString(), job: null },
+    now,
+  );
+  for (const piece of PIECES) {
+    const pid = saveProduct(
+      db,
+      id,
+      {
+        key: piece.name.toLowerCase(),
+        name: piece.name,
+        brand: "Fen",
+        models: [],
+        facts: {},
+        words: NO_WORDS,
+        usual: null,
+        evidence: { ...NO_EVIDENCE, thin: false, from: "store" },
+      },
+      now,
+    ) as string;
+    saveOffer(
+      db,
+      pid,
+      {
+        store: "fen.example",
+        url: `https://fen.example/ca/en/products/${piece.slug}`,
+        seller: "",
+        condition: "new",
+        price: piece.price,
+        regular: null,
+        shipping: null,
+        currency: "CAD",
+        stock: "in",
+        pickup: null,
+        validUntil: null,
+        method: "jsonld",
+        read: "ok",
+        words: "",
+        why: "",
+        rating: piece.rating,
+        ratings: piece.ratings,
+        material: piece.material,
+      },
+      now,
+    );
+  }
+  for (const m of PICKED)
+    saveProduct(
+      db,
+      id,
+      {
+        key: m.name.toLowerCase(),
+        name: m.name,
+        brand: m.brand,
+        models: [],
+        facts: {},
+        words: { ...NO_WORDS, why: [{ text: `“${m.quote}”`, refs: [m.refs[0]] }] },
+        usual: m.usual,
+        evidence: {
+          sources: m.refs.length,
+          a: 0,
+          b: 0,
+          e: m.refs.length,
+          picks: m.refs.length,
+          newest: "2026-11",
+          thin: m.refs.length < 2,
+          old: false,
+          refs: m.refs,
+        },
+      },
+      now,
+    );
+  addLog(db, id, { kind: "run", text: "Compared 8 products from 3 pages; 2 offers read, 0 links, 0 blocked" }, now);
   rerank(db, id);
   return id;
 }

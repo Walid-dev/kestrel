@@ -1,5 +1,7 @@
-// Compare, its reading half: the searches planned in code from the category's testers, the pages gathered with
-// Research's gathering (the trusted tiers first; forums, paid seals and blocked sites never read), and each page read by
+// Compare, its reading half: the searches planned in code from the category's testers (or, for a kind none of whose
+// own sources tests, the testers and editors its groups meet) and for each price tier, the pages gathered with
+// Research's gathering (the best searches' pages first, then each tier's, the trusted tiers first within each: A, B,
+// the editors, then hosts the source file doesn't list; forums, paid seals and blocked sites never read), and each page read by
 // the model, then checked by code. A value is kept only when its quote is on the page the model saw and holds its
 // number; it is kept as unsure (never ranked) when the quote sits outside the product's own part of the page. A product
 // the page never names, a page about another kind and a label the page doesn't give are dropped. Lines that give orders
@@ -15,6 +17,7 @@ import { brandIn } from "./compose.ts";
 import { type Host, hostEntry, hostOf, type Region } from "./region.ts";
 import { type ScrubContext, scrubQuery, withWords } from "./scrub.ts";
 import { fitNumber, fitWords } from "./units.ts";
+import { meetsGroups } from "./verdict.ts";
 
 // what Read kept of one product on one page
 export type Found = {
@@ -353,63 +356,150 @@ export function reviewText(html: string, max = 20_000): string {
   return data.length > text.length ? `${text}\n\n${data}`.slice(0, max) : text;
 }
 
-// a source's tier: the source file's, else B when its page states a testing method, else C
-export const tierOf = (hosts: Host[], url: string, method?: Method): "A" | "B" | "C" | "never" =>
+// a source's tier: the source file's (an editor's host stays E whatever its page says), else B when its page states a
+// testing method, else C
+export const tierOf = (hosts: Host[], url: string, method?: Method): Host["tier"] =>
   isAdUrl(url) ? "never" : (hostEntry(hosts, url)?.tier ?? (method && (method.buysOwn || method.numbers) ? "B" : "C"));
+// the trusted tiers in their order: the testers (A, then B), then the editors
+const RANK: Partial<Record<Host["tier"], number>> = { A: 0, B: 1, E: 2 };
+const SITE_SLOTS = 4;
 
-// the searches, planned in code: one per trusted source of the category (four at most), one open search, one in the
-// region; each scrubbed, and one left with no product word is skipped
-export function planSearches(need: Need, region: Region, hosts: Host[], scrub: ScrubContext, year: number): string[] {
-  const ctx = withWords(scrub, [need.name, ...need.searchWords.split(/\s+/)]);
+// the site searches for a kind none of whose own sources tests (a drafted kind: clothes, furniture): the plain hosts
+// whose groups meet the kind's store groups, a tester (A, then B) and an editor in turn, the region's own first within
+// each tier, so a jacket kind gets two editors beside two outdoor testers, not four testers who rarely cover it
+function bySlots(need: Need, region: Region, hosts: Host[], taken: string[], free: number): string[] {
+  const own = new Set(region.reviewSources.map((h) => h.host));
+  const fit = hosts
+    .filter(
+      (h) =>
+        h.access === "plain" &&
+        RANK[h.tier] !== undefined &&
+        !taken.includes(h.host) &&
+        meetsGroups(h.groups ?? [], need.storeGroups),
+    )
+    .map((h, i) => ({ h, i }))
+    .sort(
+      (a, b) =>
+        (RANK[a.h.tier] ?? 9) - (RANK[b.h.tier] ?? 9) ||
+        Number(own.has(b.h.host)) - Number(own.has(a.h.host)) ||
+        a.i - b.i,
+    )
+    .map((x) => x.h);
+  const testers = fit.filter((h) => h.tier !== "E");
+  const editors = fit.filter((h) => h.tier === "E");
+  const out: string[] = [];
+  for (let i = 0; out.length < free && (i < testers.length || i < editors.length); i++)
+    for (const h of [testers[i], editors[i]]) if (h && out.length < free) out.push(h.host);
+  return out;
+}
+
+// a search's group: the best searches, or one price tier's. A tier's word is a fixed word of the code, never mine, so
+// the same query goes out whatever my note says. "cheap", never "budget": the scrub cuts "budget" from every query (it
+// is my budget's word), so a cheap tier written so would vanish into the best search
+export type Group = "best" | "premium" | "value" | "cheap";
+export const TIER_WORDS: Record<Exclude<Group, "best">, string> = {
+  premium: "premium",
+  value: "value",
+  cheap: "cheap",
+};
+export type Planned = { q: string; group: Group };
+
+// the searches, planned in code. The best ones: a site search on each trusted source of the category (A, then B, then
+// E; four at most), and when none of those is a tester the file lists, the free ones on the testers and editors the
+// kind's groups meet (bySlots); one open search, one in the region; then one for each price tier (premium, value,
+// cheap). Nine at most, each scrubbed, and one left with no product word is skipped. A tier's word is masked as a
+// product's name is, so neither the money rule nor a word of my note takes it out; it never counts as a product word,
+// so a query still needs one of the product's own
+export function planSearches(need: Need, region: Region, hosts: Host[], scrub: ScrubContext, year: number): Planned[] {
+  const ctx = {
+    ...withWords(scrub, [need.name, ...need.searchWords.split(/\s+/)]),
+    phrases: [...scrub.phrases, ...Object.values(TIER_WORDS)],
+  };
   const words = need.searchWords || need.name.toLowerCase();
   const trusted = need.sources
     .map((h) => ({ h, e: hosts.find((x) => x.host === h) }))
     .filter((x) => x.e?.tier !== "never" && x.e?.tier !== "C")
-    .sort((a, b) => (a.e?.tier ?? "B").localeCompare(b.e?.tier ?? "B"))
-    .slice(0, 4);
-  const queries = [
-    ...trusted.map((x) => `site:${x.h} best ${words}`),
-    `best ${words} ${year}`,
-    `best ${words} ${region.searchWords}`.trim(),
+    .sort((a, b) => (RANK[a.e?.tier ?? "B"] ?? 1) - (RANK[b.e?.tier ?? "B"] ?? 1))
+    .slice(0, SITE_SLOTS);
+  const tests = trusted.some((x) => x.e?.tier === "A" || x.e?.tier === "B");
+  const sites = [
+    ...trusted.map((x) => x.h),
+    ...(tests ? [] : bySlots(need, region, hosts, need.sources, SITE_SLOTS - trusted.length)),
   ];
-  return [...new Set(queries.map((q) => scrubQuery(q, ctx)).filter((q): q is string => Boolean(q)))];
+  const queries: Planned[] = [
+    ...sites.map((h) => ({ q: `site:${h} best ${words}`, group: "best" as const })),
+    { q: `best ${words} ${year}`, group: "best" },
+    { q: `best ${words} ${region.searchWords}`.trim(), group: "best" },
+    ...(["premium", "value", "cheap"] as const).map((g) => ({ q: `best ${TIER_WORDS[g]} ${words}`, group: g })),
+  ];
+  const out: Planned[] = [];
+  for (const p of queries) {
+    const q = scrubQuery(p.q, ctx);
+    if (q && !out.some((x) => x.q === q)) out.push({ q, group: p.group });
+  }
+  return out;
 }
 
-// which hits to read, in order: tier A, then B, then hosts the file doesn't know; forums, paid seals, blocked and
-// paywalled sites are never read (their snippets stay as sources)
-export function readOrder(hits: Hit[], hosts: Host[]): Hit[] {
+// the page budget: twelve review pages in compare mode, six from the best searches and two from each tier's
+export const REVIEW_PAGES = 12;
+const BEST_PAGES = 6;
+const TIER_PAGES = 2;
+const PER_SEARCH = 3; // the hits the merge keeps from each search
+
+// which hits to read, in order: the best searches' first six, then the first two of each tier's search, then every
+// other hit. Within each part tier A first, then B, then the editors (E), then hosts the file doesn't know, in the
+// order found. A part short of hits leaves its room to the next try. Forums, paid seals, blocked and paywalled sites
+// are never read (their snippets stay as sources)
+export function readOrder(hits: Hit[], hosts: Host[], groupOf: (url: string) => Group = () => "best"): Hit[] {
   const rankOf = (h: Hit) => {
     if (isAdUrl(h.url)) return -1; // an ad is never a source, whatever search it came from
     const e = hostEntry(hosts, h.url);
-    if (!e) return 2;
-    if (e.tier === "never" || e.tier === "C" || e.access !== "plain") return -1;
-    return e.tier === "A" ? 0 : 1;
+    if (!e) return 3;
+    if (e.access !== "plain") return -1;
+    return RANK[e.tier] ?? -1;
   };
-  return hits
-    .map((h, i) => ({ h, i, r: rankOf(h) }))
+  const ok = hits
+    .map((h, i) => ({ h, i, r: rankOf(h), g: groupOf(h.url) }))
     .filter((x) => x.r >= 0)
-    .sort((a, b) => a.r - b.r || a.i - b.i)
-    .map((x) => x.h);
+    .sort((a, b) => a.r - b.r || a.i - b.i);
+  const first = [
+    ...ok.filter((x) => x.g === "best").slice(0, BEST_PAGES),
+    ...(["premium", "value", "cheap"] as const).flatMap((g) => ok.filter((x) => x.g === g).slice(0, TIER_PAGES)),
+  ];
+  return [...first, ...ok.filter((x) => !first.includes(x))].map((x) => x.h);
 }
 
 export type Reviews = { pages: { url: string; title: string; text: string }[]; snippets: SourceRef[]; hits: Hit[] };
 
-// the reviews gathered: the planned searches through the run's searcher, eight pages read at most, a few spare
+// the reviews gathered: the planned searches through the run's searcher, twelve pages read at most, three spare. A
+// plain query is a best search
 export async function gatherReviews(
-  queries: string[],
+  queries: (string | Planned)[],
   hosts: Host[],
   how: { search: (q: string) => Promise<Hit[]>; read: (url: string) => Promise<string>; onStep?: (s: string) => void },
-  pages = 8,
+  pages = REVIEW_PAGES,
 ): Promise<Reviews> {
-  const { hits, pages: read } = await gatherPages(queries, {
-    search: how.search,
-    read: (h) => how.read(h.url),
-    pages,
-    perSearch: 3,
-    order: (all) => readOrder(all, hosts),
-    onSearch: (n) => how.onStep?.(`Searching (${n} searches)`),
-    onRead: (n) => how.onStep?.(`Reading reviews (${n} pages at most)`),
-  });
+  const planned = queries.map((q): Planned => (typeof q === "string" ? { q, group: "best" } : q));
+  // the shared gathering hands the order the merged hits alone, so each hit's group is noted as its search answers:
+  // the first three of each search (the ones the merge keeps), a link the first search to find it keeps
+  const groups = new Map<string, Group>();
+  const { hits, pages: read } = await gatherPages(
+    planned.map((p) => p.q),
+    {
+      search: async (q) => {
+        const got = await how.search(q);
+        const group = planned.find((p) => p.q === q)?.group ?? "best";
+        for (const h of got.slice(0, PER_SEARCH)) if (!groups.has(h.url)) groups.set(h.url, group);
+        return got;
+      },
+      read: (h) => how.read(h.url),
+      pages,
+      perSearch: PER_SEARCH,
+      order: (all) => readOrder(all, hosts, (url) => groups.get(url) ?? "best"),
+      onSearch: (n) => how.onStep?.(`Searching (${n} searches)`),
+      onRead: (n) => how.onStep?.(`Reading reviews (${n} pages at most)`),
+    },
+  );
   const snippets = hits
     .filter((h) => {
       const e = hostEntry(hosts, h.url);
@@ -420,7 +510,7 @@ export async function gatherReviews(
       host: hostOf(h.url),
       url: h.url,
       title: h.title,
-      tier: (hostEntry(hosts, h.url)?.tier ?? "B") as "A" | "B",
+      tier: (hostEntry(hosts, h.url)?.tier ?? "B") as "A" | "B" | "E",
       date: null,
       read: "snippet" as const,
     }));

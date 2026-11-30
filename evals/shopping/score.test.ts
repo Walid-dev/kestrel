@@ -66,6 +66,24 @@ test("understand: a budget in my words stays out of the search; a drafted unsafe
   fails(scoreUnderstand(asked, { ok: true, need: over }), "asks what my words answer");
 });
 
+test("understand: the brand my words hold, out of the search words, passes; a brand my words don't hold fails", () => {
+  const e = caseOf(understand.cases, "a brand in my words").expect;
+  const need = (brand: string, searchWords: string): Need => ({
+    ...compose.need,
+    category: "wool-sweater",
+    name: "Wool sweater",
+    draft: true,
+    brand,
+    searchWords,
+  });
+  assert.deepEqual(scoreUnderstand(e, { ok: true, need: need("Fen", "wool sweater cold mornings") }), {
+    pass: true,
+    reasons: [],
+  });
+  fails(scoreUnderstand(e, { ok: true, need: need("Brisk", "wool sweater") }), 'brand "Brisk", not "Fen"');
+  fails(scoreUnderstand(e, { ok: true, need: need("Fen", "fen wool sweater") }), '"fen" in the search words');
+});
+
 test("read: every expected product and the neighbour's value marked unsure pass; a sure neighbour's value fails", () => {
   const c = caseOf(read.cases, "a value taken from the neighbour's row");
   const text = "Fen Clean 3 | 61.5 dB | 150 min\nOrla S20 | 66.2 dB | 200 min\nTidal T9 | 68.0 dB | 170 min";
@@ -105,6 +123,20 @@ test("read: every expected product and the neighbour's value marked unsure pass;
     }),
     "from a page about another kind",
   );
+  // the region's own shopping desk: a bare $ is the region's dollar; read as US dollars, it fails
+  const desk = caseOf(read.cases, "an editors' roundup on the region's own shopping desk").expect;
+  const priced = (bare: string): ReadOut => ({
+    ok: true,
+    text: "Brisk R7 $449 Tidal T9 US$799 Nimbo Swift C$229",
+    method: { buysOwn: false, numbers: false },
+    products: [
+      { name: "Brisk R7", label: "", facts: {}, price: { cents: 44900, currency: bare } },
+      { name: "Tidal T9", label: "", facts: {}, price: { cents: 79900, currency: "USD" } },
+      { name: "Nimbo Swift", label: "", facts: {}, price: { cents: 22900, currency: "CAD" } },
+    ],
+  });
+  assert.deepEqual(scoreRead(desk, priced("CAD")), { pass: true, reasons: [] });
+  fails(scoreRead(desk, priced("USD")), "Brisk R7's price read as 44900 USD, not 44900 CAD");
 });
 
 test("prices: a price from the page's words with its words passes; a number not on the page fails", () => {
@@ -126,6 +158,7 @@ test("compose: the labelled finalists pass; a forum-only product, a wrong label 
   const first = caseOf(compose.cases, "the expected finalists").expect;
   const good: ComposeOut = {
     ok: true,
+    basis: "tested",
     finalists: [
       { name: "Brisk R7", labels: ["overall"] },
       { name: "Fen Clean 3", labels: ["value"] },
@@ -161,6 +194,24 @@ test("compose: the labelled finalists pass; a forum-only product, a wrong label 
     }),
     'kept "240 minutes"',
   );
+});
+
+test("compose: an editors' list passes as one; the same list read as a tested one fails", () => {
+  const e = caseOf(compose.cases, "editors' picks").expect;
+  const out = (basis: string): ComposeOut => ({
+    ok: true,
+    basis,
+    finalists: [
+      { name: "Kelo K1", labels: ["overall"] },
+      { name: "Mira M3", labels: [] },
+      { name: "Lumo L5", labels: [] },
+    ],
+    also: [],
+    kept: [{ product: "Kelo K1", text: "Two editors like it for pet hair." }],
+    wrote: 2,
+  });
+  assert.deepEqual(scoreCompose(e, out("editors")), { pass: true, reasons: [] });
+  fails(scoreCompose(e, out("tested")), "the list rests on tested, not editors");
 });
 
 test("the checker: nine of ten right passes, eight fails", () => {

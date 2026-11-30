@@ -127,15 +127,22 @@ const atHome = (address: string): boolean => {
   return kind === 0 || (kind === 4 ? HOME4.check(address, "ipv4") : HOME6.check(address, "ipv6"));
 };
 
-// how the guard reaches the network: resolving a name, and asking a page whether it moved (tests pass their own)
+// how the guard reaches the network: resolving a name, and asking a page whether it moved (tests pass their own). The
+// HEAD goes as the reader that reads the page, with its own User-Agent: Node's default ("node") says nothing of who
+// asks, and some sites turn it away or count it against the reader
 export type Reach = {
   resolve: (host: string) => Promise<string[]>;
-  head: (url: string) => Promise<{ status: number; location: string | null }>;
+  head: (url: string, agent: string) => Promise<{ status: number; location: string | null }>;
 };
 const NETWORK: Reach = {
   resolve: async (host) => (await lookup(host, { all: true, verbatim: true })).map((a) => a.address),
-  head: async (url) => {
-    const res = await fetch(url, { method: "HEAD", redirect: "manual", signal: AbortSignal.timeout(5000) });
+  head: async (url, agent) => {
+    const res = await fetch(url, {
+      method: "HEAD",
+      redirect: "manual",
+      signal: AbortSignal.timeout(5000),
+      headers: { "user-agent": agent },
+    });
     return { status: res.status, location: res.headers.get("location") };
   },
 };
@@ -171,13 +178,14 @@ async function checkOne(url: string, reach: Reach): Promise<URL> {
 // the link where its redirects end, each step checked; it throws, in words, when one isn't on the public web. A page
 // that doesn't answer the HEAD is left to the door as it is (its address was checked). The limit: the door fetches
 // and resolves on its own, so a site that redirects a GET but not a HEAD, or a name that resolves again to a home
-// address, gets past this; only the door refusing home addresses closes that.
-export async function publicUrl(url: string, reach: Reach = NETWORK): Promise<string> {
+// address, gets past this; only the door refusing home addresses closes that. agent: the reader's own User-Agent,
+// which the HEAD carries (the plain reader's when none is named)
+export async function publicUrl(url: string, reach: Reach = NETWORK, agent = READER_AGENT): Promise<string> {
   let u = await checkOne(url, reach);
   for (let hop = 0; hop < HOPS; hop++) {
     let moved: { status: number; location: string | null };
     try {
-      moved = await reach.head(u.href);
+      moved = await reach.head(u.href, agent);
     } catch {
       break;
     }
@@ -221,16 +229,18 @@ export async function fetchPublic(
   const net = opts.net ?? {};
   const get = net.fetch ?? fetch;
   const max = opts.maxBytes ?? 3_000_000;
+  const agent = opts.agent ?? READER_AGENT;
   const deadline = AbortSignal.timeout(net.timeoutMs ?? PUBLIC_TIMEOUT_MS);
   let at = url;
   let res: Response | null = null;
   try {
     for (let hop = 0; hop < 3; hop++) {
-      const checked = await inTime(publicUrl(at, net.reach), deadline);
+      // the guard's HEAD and the GET go out under the same name
+      const checked = await inTime(publicUrl(at, net.reach, agent), deadline);
       res = await get(checked, {
         redirect: "manual",
         signal: deadline,
-        headers: { "user-agent": opts.agent ?? READER_AGENT, accept: opts.accept ?? "*/*", ...opts.headers },
+        headers: { "user-agent": agent, accept: opts.accept ?? "*/*", ...opts.headers },
       });
       const moved = res.headers.get("location");
       at = checked;

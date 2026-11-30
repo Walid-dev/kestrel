@@ -16,7 +16,9 @@ import { pageText, type Reach } from "../../src/ai/web.ts";
 import { type Category, loadCategories, saveDraft } from "../../src/domain/shopping/categories.ts";
 import type { Found } from "../../src/domain/shopping/compare.ts";
 import { readReviewPage } from "../../src/domain/shopping/compare.ts";
-import { composeList, mergeFound, type Source } from "../../src/domain/shopping/compose.ts";
+import { composeList, mergeForList, type Source } from "../../src/domain/shopping/compose.ts";
+import type { Region } from "../../src/domain/shopping/region.ts";
+import { bareCurrency } from "../../src/domain/shopping/run.ts";
 import { understand } from "../../src/domain/shopping/understand.ts";
 import { liveModels } from "../../src/platform/config.ts";
 import type { Need } from "../../src/shared/shopping.ts";
@@ -63,6 +65,8 @@ type CCase = {
   budget: number | null;
   products: string[];
   forum: [string, string, string[], number, number, number, number][];
+  // an editors' pick: its source, name, brand, the price it states (dollars) and the editor's words
+  editors?: [string, string, string, number, string][];
   expect: ComposeExpect;
   write: {
     products: { name: string; why: { text: string; refs: Ref[] }[] }[];
@@ -73,7 +77,7 @@ type CCase = {
   checkSays: { unsupported: string[] };
 };
 const understandData = load<{ cases: UCase[] }>("./understand.json");
-const readData = load<{ cases: RCase[] }>("./read.json");
+const readData = load<{ region: Pick<Region, "key" | "currency" | "reviewSources">; cases: RCase[] }>("./read.json");
 const priceData = load<{ currency: string; cases: PCase[] }>("./prices.json");
 const composeData = load<{
   need: Need;
@@ -114,7 +118,6 @@ const needOf = (c: Category): Need => ({
   criteria: c.criteria,
   uses: c.uses,
   searchWords: c.words[0] ?? c.name,
-  listSize: c.listSize,
   tags: c.tags,
   traps: c.traps,
   sources: c.sources,
@@ -161,6 +164,7 @@ async function runRead(models: ModelSettings, model: string): Promise<Result[]> 
         { models, model, record: () => {} },
         "CAD",
         "s1",
+        bareCurrency(c.page.url, readData.region),
       );
       out.push(
         result(
@@ -170,7 +174,12 @@ async function runRead(models: ModelSettings, model: string): Promise<Result[]> 
             why: got.why,
             text: got.text,
             method: got.method,
-            products: got.products.map((p) => ({ name: p.name, label: p.label, facts: p.facts })),
+            products: got.products.map((p) => ({
+              name: p.name,
+              label: p.label,
+              facts: p.facts,
+              price: p.price ? { cents: p.price.cents, currency: p.price.currency } : null,
+            })),
           }),
         ),
       );
@@ -213,7 +222,7 @@ async function runPrices(models: ModelSettings, model: string): Promise<Result[]
 }
 
 // the records Read would have kept: the lab's measured values (s1), the hands-on site's mop and price (s2), a forum's
-// claims (s3)
+// claims (s3), the editors' picks (s4, s5) with their prices and words
 function foundOf(c: CCase): Found[] {
   const lab = composeData.lab.filter((r) => c.products.includes(r[0]));
   const quote = {
@@ -262,6 +271,16 @@ function foundOf(c: CCase): Found[] {
       facts: facts(r),
       price: null,
     })),
+    ...(c.editors ?? []).map(([source, name, brand, dollars, words]) => ({
+      ...blank,
+      source,
+      name,
+      brand,
+      models: [],
+      facts: {},
+      pros: [{ text: words, quote: words }],
+      price: { cents: dollars * 100, currency: "CAD", quote: `C$${dollars}` },
+    })),
   ];
 }
 
@@ -269,7 +288,7 @@ async function runCompose(models: ModelSettings, model: string): Promise<Result[
   const out: Result[] = [];
   for (const c of composeData.cases) {
     now.compose = c;
-    const merged = mergeFound(
+    const { basis, merged } = mergeForList(
       foundOf(c),
       composeData.sources.map((s) => ({ ...s, family: s.host })),
       composeData.need,
@@ -277,7 +296,7 @@ async function runCompose(models: ModelSettings, model: string): Promise<Result[
       NOW,
     );
     const got = await composeList(
-      { seed: c.name, need: composeData.need, answers: {}, budget: c.budget, merged, price: (m) => m.usual },
+      { seed: c.name, need: composeData.need, answers: {}, budget: c.budget, merged, price: (m) => m.usual, basis },
       { models, model, checkModel: model, record: () => {} },
     );
     const nameOf = new Map(merged.map((m) => [m.key, m.name]));
@@ -292,6 +311,7 @@ async function runCompose(models: ModelSettings, model: string): Promise<Result[
         `compose: ${c.name}`,
         scoreCompose(c.expect, {
           ok: true,
+          basis,
           finalists: got.ranked
             .filter((r) => r.place !== null)
             .map((r) => ({ name: nameOf.get(r.id) ?? r.id, labels: r.labels.map((l) => l.key) })),

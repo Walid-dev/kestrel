@@ -312,7 +312,7 @@ const KETTLE_ROWS: KindRow[] = [
   ["Brisk K2", ["Best overall"], 8900, 1.7, 160, 58, true],
   ["Fen Pour", ["Best value"], 5900, 1.5, 175, 61, true],
   ["Orla Tall", [], 12900, 1.8, 150, 64, true],
-  ["Nimbo Mini", ["Budget"], 3900, 1, 190, 66, false],
+  ["Nimbo Mini", ["Best cheap"], 3900, 1, 190, 66, false],
   ["Tidal Glass", [], 7400, 1.7, 168, null, false],
 ].map(([name, labels, price, litres, boil, noise, dial], i) => ({
   id: `k${i}`,
@@ -800,9 +800,18 @@ export function Design() {
               a price's pill and its verdict's chip from one map, on the money scale */}
           <div className="flex flex-wrap items-center gap-2">
             <span className="chip chip-caps chip-fill tone-violet">Best overall</span>
+            <span className="chip chip-caps tone-violet">Premium</span>
             <span className="chip chip-caps tone-violet">Best value</span>
-            <span className="chip chip-caps tone-violet">Budget</span>
+            <span className="chip chip-caps tone-violet">Best cheap</span>
             <span className="chip chip-caps tone-orange">Thin evidence</span>
+          </div>
+          {/* Shopping's sources by tier: green measured, grey not measured (a hands-on test, an editors' pick), orange a
+              signal only */}
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="chip chip-caps tone-green">Tier A</span>
+            <span className="chip chip-caps tone-muted">Tier B</span>
+            <span className="chip chip-caps tone-muted">Editors</span>
+            <span className="chip chip-caps tone-orange">Tier C</span>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {(
