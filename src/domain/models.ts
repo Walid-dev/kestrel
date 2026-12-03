@@ -15,7 +15,8 @@ export type Use =
   | "learn-update"
   | "letter"
   | "news-pick"
-  | "news-write";
+  | "news-write"
+  | "prices";
 export const USES: { use: Use; what: string }[] = [
   { use: "notes-careful", what: "Notes' careful asks: changes written with time to think" },
   { use: "notes-fast", what: "Notes' fast asks: changes in seconds" },
@@ -32,6 +33,7 @@ export const USES: { use: Use; what: string }[] = [
   { use: "letter", what: "Cover letters: a letter written the way an application writes it" },
   { use: "news-pick", what: "The morning news: choosing the day's stories from what the feeds brought" },
   { use: "news-write", what: "The morning news: the brief, written in plain words" },
+  { use: "prices", what: "Prices: what I want understood, the offers sorted in rounds, the notes written" },
 ];
 
 // the fast model for what wants speed: Notes' fast asks, the quiz's explanations (written while I answer), and Ask's

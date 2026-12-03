@@ -42,6 +42,9 @@ Both work on the repo only, with made-up data. Neither opens my data folder or t
 
 ## Plan changes during the build
 
+- **2026-12-03, v1.5 Prices:** both steps built on one GO, so I could try it on my phone. Two things the plan left
+  open: where I buy (a country and its currency) is said with each run, the phone's region the first time, rather
+  than a setting; and the offers start with what I want, cheapest first, then other sizes, then alternatives.
 - **2026-11-21, after v0.1:** auto mode. The builder builds v0.2 to v0.5 round after round without per-step GOs,
   committing and pushing continuously (this repo only). Each version still gets a written plan, an adversarial
   review of that plan by orchestrated agents before building, the same checks and evals while building, and a

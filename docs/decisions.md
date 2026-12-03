@@ -5,6 +5,22 @@ technical; the plan and the runbook carry the detail.
 
 ## Decided
 
+- **2026-12-03 · Prices (v1.5): the search's shops, their own prices, the model sorting in rounds.** One run per thing
+  I want: the model reads my words (the product or the need, the first searches), then up to 3 rounds of search, read
+  and sort (30 pages at most); it sorts each new offer (the product, another size, an alternative, or out) and names
+  the next searches; then it writes the notes. Prices come only from a shop page's own data (Shopify's product JSON,
+  JSON-LD, meta tags, microdata), never from the model: the reader is the branch `shopping`'s, without its product
+  checks, since the model sorts, and it asks robots.txt before every request (a Shopify shop's JSON and cart, a site a
+  page moves to). A note's money must be money in the offers (a price, a regular price, a saving, a difference between
+  the offers it cites, my budget): a size's 30 or a sale's 20% never grounds $30 or $20. A note that fails is left out
+  and counted; a short answer that fails gives way to code's line. A price range ("from") never leads, and nothing
+  leads when the sorting didn't come. A model step that fails never stops the run. Where I buy (a country and its
+  currency) goes with each run, from the phone's region the first time: no new setting; code adds the country to any
+  search that leaves it out. A price in another currency is a link, not an offer.
+  The search stays kestrel's own (oMLX's ddgs, 3 results a search, US region): Google in the agent's Chrome only if
+  it misses too much. Prices takes Shopping's violet. Rejected: a store list (Shopping's mistake), the model reading
+  prices from a page's words.
+
 - **2026-12-03 · A story's Look deeper opens its answer; a report asks again.** Look deeper asked Research the story's
   headline each time, so pressing it again after coming back started a second answer to the same question. The brief
   now carries each story's deeper look (Research's newest answer to its headline, `newestAnswers`): the button reads

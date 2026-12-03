@@ -103,9 +103,14 @@ export function formatValue(field: Field | undefined, v: Value, currency = "CAD"
   return String(v);
 }
 
+// a currency's sign: the dollar for the dollars, the euro's, the pound's, the yen's and the rupee's; any other is its
+// code (CHF 95), so a price never takes a sign that isn't its own
+const SIGNS: Record<string, string> = { EUR: "€", GBP: "£", JPY: "¥", INR: "₹" };
+const DOLLARS = new Set(["CAD", "USD", "AUD", "NZD", "SGD", "HKD", "MXN"]);
+
 // cents as a price: whole dollars when there are no cents ($449), else two places ($449.99)
 export function formatMoney(cents: number, currency = "CAD"): string {
-  const sign = currency === "EUR" ? "€" : currency === "GBP" ? "£" : "$";
+  const sign = SIGNS[currency] ?? (DOLLARS.has(currency) ? "$" : `${currency} `);
   const whole = cents % 100 === 0;
   const n = (cents / 100).toLocaleString("en-CA", {
     minimumFractionDigits: whole ? 0 : 2,

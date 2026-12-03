@@ -21,6 +21,7 @@ import { modelFor } from "../models.ts";
 import { newsHelper } from "../news/ask.ts";
 import { notesHelper } from "../notes/ask.ts";
 import { Refused } from "../notes/documents.ts";
+import { pricesHelper } from "../prices/ask.ts";
 import { searchesHelper } from "../search/ask.ts";
 import { tasksHelper } from "../tasks/ask.ts";
 import { applicationsHelper, researchHelper, writingHelper } from "./pages.ts";
@@ -75,6 +76,7 @@ const HELPERS: Record<string, Helper> = {
   writing: writingHelper,
   applications: applicationsHelper,
   news: { ...newsHelper, tools: WEB },
+  prices: { ...pricesHelper, tools: WEB },
 };
 export const ASK_APPS = Object.keys(HELPERS) as [string, ...string[]];
 
