@@ -8,14 +8,17 @@ const REACH: Reach = {
   resolve: async () => ["93.184.215.14"],
   head: async () => ({ status: 200, location: null }),
 };
-// a made-up internet: an address answers its page; robots.txt is missing unless given; anything else is a 404
-export function internet(pages: Record<string, { status?: number; body: string }>) {
+// a made-up internet: an address answers its page (or sends the reader on, with a location); robots.txt is missing
+// unless given; anything else is a 404
+export function internet(pages: Record<string, { status?: number; body: string; location?: string }>) {
   const asked: string[] = [];
   const get = (async (input: string | URL | Request) => {
     const url = String(input);
     asked.push(url);
     const page = pages[url] ?? { status: 404, body: "not here" };
-    return new Response(page.body, { status: page.status ?? 200, headers: { "content-type": "text/html" } });
+    const headers: Record<string, string> = { "content-type": "text/html" };
+    if (page.location) headers.location = page.location;
+    return new Response(page.body, { status: page.status ?? 200, headers });
   }) as typeof fetch;
   return { net: { reach: REACH, fetch: get }, asked };
 }

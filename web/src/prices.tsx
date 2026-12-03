@@ -288,6 +288,10 @@ function Landing({ onOpen }: { onOpen: (id: string) => void }) {
                         <span className="text-small">
                           Best at <b className="font-medium text-ink">{r.lead.shop}</b>
                         </span>
+                      ) : r.count > 0 ? (
+                        <span className="text-small">
+                          <b className="font-mono font-medium text-ink">{r.count}</b> {plural(r.count, "offer")}
+                        </span>
                       ) : (
                         <span className="text-small">No price read</span>
                       )
@@ -554,6 +558,13 @@ function Offers({ result, currency }: { result: PriceResult; currency: string })
       </span>
     ) : null;
   const what = (o: PriceOffer) => (o.is === "product" ? "" : `${IS_WORDS[o.is]}${o.why ? `: ${o.why}` : ""}`);
+  // a range's low end: the shop's options cost different prices, so the price shown may not be mine
+  const range = (o: PriceOffer) =>
+    o.from ? (
+      <span key="from">
+        From <b className="font-mono text-ink">{formatMoney(o.price, currency)}</b>: its options' prices differ
+      </span>
+    ) : null;
   return (
     <section className="grid gap-3" aria-labelledby="prices-offers">
       <SectionHead id="prices-offers" title="Offers" count={result.offers.length} />
@@ -574,6 +585,7 @@ function Offers({ result, currency }: { result: PriceResult; currency: string })
                 <span className="text-small text-muted">
                   {o.shop}
                   {what(o) && ` · ${what(o)}`}
+                  {o.from && ` · from ${formatMoney(o.price, currency)}, by option`}
                 </span>
               </span>
             );
@@ -581,11 +593,14 @@ function Offers({ result, currency }: { result: PriceResult; currency: string })
         }}
         columns={[{ field: "price" }, { field: "regular" }, { field: "off" }, { field: "stock", words: true }]}
         meta={(row) => <span className="text-small">{of(row.id).shop}</span>}
-        figure={(row) => <span className="money">{formatMoney(of(row.id).price, currency)}</span>}
+        figure={(row) => {
+          const o = of(row.id);
+          return <span className="money">{`${o.from ? "from " : ""}${formatMoney(o.price, currency)}`}</span>;
+        }}
         lines={(row) => {
           const o = of(row.id);
           const stock = row.values.stock ? <span key="stock">{String(row.values.stock)}</span> : null;
-          const parts = [sale(o), stock, what(o) ? <span key="what">{what(o)}</span> : null].filter(Boolean);
+          const parts = [range(o), sale(o), stock, what(o) ? <span key="what">{what(o)}</span> : null].filter(Boolean);
           return parts.length ? <p className="m-0 flex flex-wrap gap-x-3 text-small">{parts}</p> : null;
         }}
         facts={[]}

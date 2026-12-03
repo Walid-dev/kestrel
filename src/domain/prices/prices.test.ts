@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import { internet, madeUpPacer, productPage } from "../../ai/prices/made-up.ts";
+import { Notes, Sorted } from "../../ai/prices/shape.ts";
 import { startStandIn } from "../../ai/stand-in.ts";
 import { migrate } from "../../db/migrate.ts";
 import type { Settings } from "../../platform/config.ts";
@@ -175,12 +176,12 @@ test("a run: rounds of searching, reading and sorting, the offers from the pages
         ["https://shop-d.example/k2", "its prices are in USD, not CAD"],
       ],
     );
-    // the made-up code's $20 and the unknown kind are left out; every number kept is in the offers
+    // the made-up code's $20 is left out and counted; the unknown kind is left out too, uncounted
     assert.deepEqual(
       res.notes.map((n) => n.kind),
       ["best-price", "sale", "best-value"],
     );
-    assert.equal(res.dropped, 2);
+    assert.equal(res.dropped, 1);
     assert.match(res.short, /\$84\.99/);
     assert.deepEqual(res.lead, { price: 8499, shop: "Shop B" });
     // each model step recorded, by its purpose
@@ -256,6 +257,7 @@ const offer = (n: number, price: number, rest: Partial<PriceOffer> = {}): PriceO
   stock: "in",
   is: "product",
   why: "",
+  from: false,
   ...rest,
 });
 
@@ -286,15 +288,112 @@ test("the note check: a price written two ways, a difference between cited offer
   assert.equal(made.short, ""); // code's own line takes its place
 });
 
-test("the best price: the product in stock first, then any of it, then the sorted alternatives", () => {
-  assert.deepEqual(leadOf([offer(1, 900, { stock: "out" }), offer(2, 1000), offer(3, 500, { is: "variant" })]), {
+test("the note check: money only from money, never from a size or a sale's percent or another currency", () => {
+  const offers = [
+    offer(1, 4500, { name: "Fen serum 30 ml" }),
+    offer(2, 7200, { name: "Fen serum 50 ml", regular: 9000 }), // 20% off, $18 saved
+  ];
+  const got = checkNotes(
+    {
+      short: "The 30 ml is $45, $27 less than the 50 ml.",
+      notes: [
+        { kind: "best-price", text: "Shop 1 sells it for $30.", offers: [1] },
+        { kind: "sale", text: "Shop 2 takes $20 off today.", offers: [2] },
+        { kind: "watch-out", text: "Shop 1 asks €45.00.", offers: [1] },
+        { kind: "sale", text: "Shop 2 takes 20% off: $18 saved.", offers: [2] },
+        { kind: "summary", text: "Both are fine.", offers: [] },
+      ],
+    },
+    offers,
+    "Fen serum",
+    "CAD",
+  );
+  // a difference between any two offers holds in the short answer
+  assert.equal(got.short, "The 30 ml is $45, $27 less than the 50 ml.");
+  assert.deepEqual(
+    got.notes.map((n) => n.text),
+    ["Shop 2 takes 20% off: $18 saved."],
+  );
+  assert.equal(got.dropped, 3); // the unknown kind is left out, uncounted
+  // an empty short keeps the notes: code's own line takes its place
+  const quiet = Notes.parse({ short: "", notes: [{ kind: "best-price", text: "Shop 1: $45.", offers: [1] }] });
+  assert.deepEqual(checkNotes(quiet, offers, "", "CAD").notes.length, 1);
+});
+
+test("a sort answer is read item by item: one that can't be read is left out, the others stand", () => {
+  const got = Sorted.parse({
+    offers: [
+      { n: "#3", is: "product" },
+      { n: 2, is: "variant", why: "the 1 L" },
+    ],
+    searches: "Fen kettle Canada",
+  });
+  assert.deepEqual(got, { offers: [{ n: 2, is: "variant", why: "the 1 L" }], searches: ["Fen kettle Canada"] });
+});
+
+test("the best price: the product's in stock, then any of it; for a need, the sorted offers; never a range or unsorted", () => {
+  const exact = true;
+  assert.deepEqual(leadOf([offer(1, 900, { stock: "out" }), offer(2, 1000), offer(3, 500, { is: "variant" })], exact), {
     price: 1000,
     shop: "Shop 2",
   });
-  assert.deepEqual(leadOf([offer(1, 900, { stock: "out" })]), { price: 900, shop: "Shop 1" });
-  assert.deepEqual(leadOf([offer(1, 900, { is: "alternative" }), offer(2, 800, { is: "unsorted" })]), {
+  assert.deepEqual(leadOf([offer(1, 900, { stock: "out" })], exact), { price: 900, shop: "Shop 1" });
+  // a product no shop showed has no best price: another size or an alternative is no price of it
+  assert.equal(leadOf([offer(1, 500, { is: "variant" }), offer(2, 700, { is: "alternative" })], exact), null);
+  // a range's low end never leads
+  assert.deepEqual(leadOf([offer(1, 500, { from: true }), offer(2, 900)], exact), { price: 900, shop: "Shop 2" });
+  assert.deepEqual(leadOf([offer(1, 900, { is: "alternative" }), offer(2, 800, { is: "unsorted" })], false), {
     price: 900,
     shop: "Shop 1",
   });
-  assert.equal(leadOf([]), null);
+  // nothing sorted, nothing leads: an accessory could be the cheapest
+  assert.equal(leadOf([offer(1, 1200, { is: "unsorted" })], false), null);
+  assert.equal(leadOf([], exact), null);
+});
+
+test("a run whose sorting fails: offers unsorted, no best price; every search names the country; the page's words reach the sorting", async () => {
+  const prompts: string[] = [];
+  const model = await startStandIn((body, path) => {
+    if (path.endsWith("/web/search"))
+      return {
+        json: { ok: true, results: ["https://shop-b.example/brisk-k2", "https://shop-f.example/descaler"].map(hit) },
+      };
+    const p = body.messages.at(-1)?.content ?? "";
+    prompts.push(p);
+    if (p.includes("What I want to buy, in my words"))
+      return { content: JSON.stringify({ product: "Brisk K2 kettle", searches: ["Brisk K2 kettle price"] }) };
+    if (p.includes("This is round 1")) return { content: "I would sort them like this: the first is the product." };
+    return { content: JSON.stringify({ short: "", notes: [] }) };
+  });
+  const db = fresh();
+  try {
+    const described = `<html><head><title>Brisk K2 Kettle 1.7 L</title><meta property="og:site_name" content="Shop B">
+      <meta name="description" content="The K2 in steel, 1.7 litres, sold as a tester."></head><body><h1>Brisk K2 Kettle 1.7 L</h1>
+      <script type="application/ld+json">${JSON.stringify({ "@type": "Product", name: "Brisk K2 Kettle 1.7 L", offers: { price: 84.99, priceCurrency: "CAD" } })}</script></body></html>`;
+    const { net } = internet({
+      "https://shop-b.example/brisk-k2": { body: described },
+      "https://shop-f.example/descaler": {
+        body: productPage({ site: "Shop F", title: "Brisk Descaler", data: product("Brisk Descaler", 12) }),
+      },
+    });
+    const id = startPrices(
+      db,
+      settingsFor(model.url),
+      { words: "Brisk K2 kettle", where: { country: "Canada", currency: "CAD" } },
+      { net, pacer: madeUpPacer().pacer },
+    );
+    const r = await ended(db, id);
+    assert.equal(r.state, "done", r.error);
+    assert.deepEqual(r.result?.searches, ["Brisk K2 kettle price Canada"]);
+    assert.deepEqual(
+      r.result?.offers.map((o) => o.is),
+      ["unsorted", "unsorted"],
+    );
+    assert.equal(r.result?.lead, null);
+    assert.match(r.result?.short ?? "", /weren't sorted/);
+    assert.ok(prompts.some((p) => p.includes('its page says: "The K2 in steel, 1.7 litres, sold as a tester."')));
+    assert.equal(listPrices(db)[0].count, 2);
+  } finally {
+    await model.close();
+  }
 });

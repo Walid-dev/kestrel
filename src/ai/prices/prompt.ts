@@ -24,8 +24,8 @@ export function understandPrompt(words: string, where: Where): string {
     '3. Say whether to look at alternatives: yes when I ask for them or ask "is there better", or when my words are a',
     "need.",
     `4. Write the first web searches, 2 to 4, the way a person types into a search engine to find shops in ${where.country}`,
-    `that sell it: the brand, name and variant with "${where.country}", or with "price" or "buy". When alternatives are`,
-    "wanted, add one search for them. Short, and nothing about me.",
+    `that sell it: the brand, name and variant, each search with "${where.country}" (and "price" or "buy" where it helps).`,
+    "When alternatives are wanted, add one search for them. Short, and nothing about me.",
     'Answer: {"product": "<brand, name and variant, or empty>", "need": "<the need, or empty>", "cares": "<or empty>",',
     '"alternatives": true, "searches": ["<search>"]}',
   ].join("\n");
@@ -40,7 +40,11 @@ export function offerLine(o: PriceOffer, currency: string, sorted = true): strin
   const off = offPercent(o.price, o.regular);
   const sale = o.regular !== null && off !== null ? ` (was ${formatMoney(o.regular, currency)}, ${off}% off)` : "";
   const is = sorted && SORTED[o.is] ? ` — ${SORTED[o.is]}${o.why ? `: ${o.why}` : ""}` : "";
-  return `[${o.n}] ${o.shop}: ${o.name} — ${formatMoney(o.price, currency)}${sale} — ${STOCK[o.stock]}${is}`;
+  // a range's low end, said as one: the price of the option I want may be higher
+  const price = o.from
+    ? `from ${formatMoney(o.price, currency)} (its options' prices differ)`
+    : formatMoney(o.price, currency);
+  return `[${o.n}] ${o.shop}: ${o.name} — ${price}${sale} — ${STOCK[o.stock]}${is}`;
 }
 
 const wanted = (want: Want) =>
@@ -58,6 +62,7 @@ export function sortPrompt(input: {
   searched: string[];
   before: PriceOffer[];
   fresh: PriceOffer[];
+  about: Map<number, string>; // a new offer's page, in its own short words (a tester, a set, a size)
   unread: string[];
 }): string {
   const { want, where } = input;
@@ -71,7 +76,10 @@ export function sortPrompt(input: {
       ? ["The offers sorted before:", ...input.before.map((o) => offerLine(o, where.currency))]
       : []),
     input.fresh.length ? "New this round:" : "No new offer this round.",
-    ...input.fresh.map((o) => offerLine(o, where.currency, false)),
+    ...input.fresh.flatMap((o) => {
+      const said = input.about.get(o.n);
+      return [offerLine(o, where.currency, false), ...(said ? [`    its page says: "${said}"`] : [])];
+    }),
     ...(input.unread.length ? [`Shop pages that couldn't be read: ${input.unread.join("; ")}.`] : []),
     "",
     '1. Sort each new offer: "product" when it is what I want (the same brand and name, and the variant when I named',
@@ -80,8 +88,8 @@ export function sortPrompt(input: {
     "a refill or a used one is a variant, said in why. For a variant or an alternative, why says what it is in a few",
     'words ("the 50 ml", "a quieter kettle").',
     "2. Say what is still missing to answer me well, as up to 3 new searches: the variant I asked for when no shop",
-    "showed it, shops that haven't come up, an alternative worth comparing. None when what was found answers me well or",
-    "more searching won't help.",
+    `showed it, shops that haven't come up, an alternative worth comparing; each search with "${where.country}". None`,
+    "when what was found answers me well or more searching won't help.",
     'Answer: {"offers": [{"n": 1, "is": "product", "why": ""}], "searches": ["<search>"]}',
   ].join("\n");
 }

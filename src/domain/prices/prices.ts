@@ -102,7 +102,7 @@ export function listPrices(db: DatabaseSync, limit = 100): PricesItem[] {
       .prepare(
         `SELECT id, words, country, currency, state, step, started, finished, error,
                 json_extract(result, '$.product') AS product, json_extract(result, '$.short') AS short,
-                json_extract(result, '$.lead') AS lead
+                json_extract(result, '$.lead') AS lead, json_array_length(result, '$.offers') AS count
          FROM prices ORDER BY started DESC LIMIT ?`,
       )
       .all(limit) as Record<string, unknown>[]
@@ -111,6 +111,7 @@ export function listPrices(db: DatabaseSync, limit = 100): PricesItem[] {
     product: String(r.product ?? ""),
     short: String(r.short ?? ""),
     lead: r.lead ? (JSON.parse(String(r.lead)) as PricesItem["lead"]) : null,
+    count: Number(r.count ?? 0),
   }));
 }
 

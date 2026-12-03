@@ -19,6 +19,7 @@ export type PriceOffer = {
   stock: Stock;
   is: OfferIs;
   why: string; // the model's few words on a variant or an alternative ("the 1 L model")
+  from: boolean; // the page gives only the low end of its options' prices: never the best price, never in the Price column
 };
 export const NOTE_KINDS = ["best-price", "best-value", "step-up", "alternative", "sale", "watch-out"] as const;
 export type NoteKind = (typeof NOTE_KINDS)[number];
@@ -56,9 +57,10 @@ export type PricesItem = {
   product: string;
   short: string;
   lead: { price: number; shop: string } | null;
+  count: number; // its offers
 };
 // a run whole
-export type PricesRun = Omit<PricesItem, "product" | "short" | "lead"> & { result: PriceResult | null };
+export type PricesRun = Omit<PricesItem, "product" | "short" | "lead" | "count"> & { result: PriceResult | null };
 
 // how much a sale takes off, in whole percent; none without a higher regular price
 export const offPercent = (price: number, regular: number | null): number | null =>
@@ -125,7 +127,8 @@ export function offerRows(offers: PriceOffer[]): Row[] {
     values: {
       name: o.name,
       shop: o.shop,
-      price: o.price,
+      // a range's low end is no price of one thing: its own line says "from"
+      price: o.from ? null : o.price,
       regular: o.regular,
       off: offPercent(o.price, o.regular),
       stock: STOCK_WORDS[o.stock],

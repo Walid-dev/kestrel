@@ -48,11 +48,15 @@ export type CompareDeps = {
 export type Compared = { ok: true; result: PriceResult } | { ok: false; error: string };
 
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
-// the searches as they will go: trimmed, each once, of a sane length
-const tidy = (searches: string[], done: string[] = []) => {
+// the searches as they will go: trimmed, of a sane length, each naming my country (the search runs as a US user
+// otherwise, and brings shops that price in another currency), each once
+const tidy = (searches: string[], country: string, done: string[] = []) => {
   const out: string[] = [];
-  for (const s of searches.map((x) => x.replace(/\s+/g, " ").trim().slice(0, 200)))
+  for (const raw of searches) {
+    const q = raw.replace(/\s+/g, " ").trim().slice(0, 200);
+    const s = q && !q.toLowerCase().includes(country.toLowerCase()) ? `${q} ${country}` : q;
     if (s && !out.includes(s) && !done.includes(s)) out.push(s);
+  }
   return out;
 };
 // one page, however its address is written: no fragment, no trailing slash
@@ -84,8 +88,8 @@ export async function comparePrices(words: string, where: Where, deps: CompareDe
         alternatives: u.value.alternatives,
       }
     : { product: "", need: words, cares: "", alternatives: false };
-  let queries = tidy(u.ok ? u.value.searches : []).slice(0, FIRST_SEARCHES);
-  if (!queries.length) queries = [`${words} ${where.country}`];
+  let queries = tidy(u.ok ? u.value.searches : [], where.country).slice(0, FIRST_SEARCHES);
+  if (!queries.length) queries = tidy([words], where.country);
 
   const searched: string[] = [];
   const opened = new Set<string>();
@@ -119,6 +123,7 @@ export async function comparePrices(words: string, where: Where, deps: CompareDe
     );
     read += take.length;
     const fresh: PriceOffer[] = [];
+    const about = new Map<number, string>(); // each new offer's page, in its own short words, for the sorting
     pages.forEach((p, i) => {
       if (!p.ok) {
         if (p.shop && !links.some((l) => pageKey(l.url) === pageKey(p.url)))
@@ -129,8 +134,9 @@ export async function comparePrices(words: string, where: Where, deps: CompareDe
         if (offers.length + fresh.length >= OFFERS) return;
         // the same shop, product and price reached twice (a page and its variant's address) is one offer
         if ([...offers, ...fresh].some((x) => x.shop === p.shop && x.name === o.name && x.price === o.price)) continue;
+        const n = offers.length + fresh.length + 1;
         fresh.push({
-          n: offers.length + fresh.length + 1,
+          n,
           shop: p.shop,
           name: o.name,
           url: p.url,
@@ -139,7 +145,9 @@ export async function comparePrices(words: string, where: Where, deps: CompareDe
           stock: o.stock,
           is: "unsorted",
           why: "",
+          from: o.from ?? false,
         });
+        if (p.about) about.set(n, p.about);
       }
     });
     offers.push(...fresh);
@@ -163,6 +171,7 @@ export async function comparePrices(words: string, where: Where, deps: CompareDe
           searched,
           before: offers.filter((o) => !fresh.includes(o) && !other.has(o.n)),
           fresh,
+          about,
           unread: links.map((l) => `${hostOf(l.url)} (${l.why})`),
         }),
         maxTokens: 3000,
@@ -182,7 +191,7 @@ export async function comparePrices(words: string, where: Where, deps: CompareDe
         o.why = is === "product" ? "" : x.why.trim().slice(0, 120);
       }
     }
-    queries = tidy(s.value.searches, searched).slice(0, MORE_SEARCHES);
+    queries = tidy(s.value.searches, where.country, searched).slice(0, MORE_SEARCHES);
   }
   if (!found) return { ok: false, error: "the web search found nothing: is the model door's web search up?" };
 
@@ -191,10 +200,15 @@ export async function comparePrices(words: string, where: Where, deps: CompareDe
     .filter((o) => !other.has(o.n))
     .sort((a, b) => ORDER[a.is] - ORDER[b.is] || a.price - b.price)
     .map((o, i) => ({ ...o, n: i + 1 }));
-  const lead = leadOf(kept);
+  const lead = leadOf(kept, Boolean(want.product));
   const result = (rest: Partial<PriceResult>): PriceResult => ({
     product: want.product || want.need,
-    short: lead ? `The lowest price found: ${formatMoney(lead.price, where.currency)} at ${lead.shop}.` : "",
+    // code's own line, when the model's is missing or fails the check
+    short: lead
+      ? `The lowest price found: ${formatMoney(lead.price, where.currency)} at ${lead.shop}.`
+      : kept.some((o) => o.is !== "unsorted")
+        ? "No shop showed one price for what you want: the offers below are the closest."
+        : "The offers below weren't sorted: check each one is what you want.",
     notes: [],
     offers: kept,
     links,
@@ -242,38 +256,47 @@ export async function comparePrices(words: string, where: Where, deps: CompareDe
   };
 }
 
-// the best price of what I want: the cheapest offer of the product in stock, else the cheapest of it; for a need (no
-// offer is the product), the cheapest of the sorted ones the same way; when nothing was sorted, of them all
-export function leadOf(offers: PriceOffer[]): PriceResult["lead"] {
-  const product = offers.filter((o) => o.is === "product");
-  const sorted = offers.filter((o) => o.is !== "unsorted");
-  const pool = product.length ? product : sorted.length ? sorted : offers;
+// the best price of what I want: the cheapest offer of the product, one in stock first. For a product, only the
+// product counts (another size or an alternative is no price of it); for a need, any offer sorted as meeting it. A
+// range's low end never counts, and nothing does when nothing was sorted (an accessory could lead)
+export function leadOf(offers: PriceOffer[], exact: boolean): PriceResult["lead"] {
+  const priced = offers.filter((o) => !o.from);
+  const pool = exact
+    ? priced.filter((o) => o.is === "product")
+    : priced.filter((o) => o.is === "product" || o.is === "variant" || o.is === "alternative");
   const cheapest = (list: PriceOffer[]) => [...list].sort((a, b) => a.price - b.price)[0];
   const best = cheapest(pool.filter((o) => o.stock === "in")) ?? cheapest(pool);
   return best ? { price: best.price, shop: best.shop } : null;
 }
 
-// a price as the notes may write it: as the prompt showed it ($1,299 or $449.99) and with two places (449.00)
-const forms = (cents: number, currency: string) => `${formatMoney(cents, currency)} ${(cents / 100).toFixed(2)}`;
-// the numbers a note may write: every offer's name, price, regular price, savings and sale's percentage (rounded either
-// way), my own words (a budget), and the differences between the prices of the offers it cites
-function sourceOf(offers: PriceOffer[], cited: PriceOffer[], words: string, currency: string): Num[] {
-  const parts = [words];
+// a price as the notes may write it: as the prompt showed it ($1,299 or $449.99) and with two places ($449.00)
+const forms = (cents: number, currency: string) => {
+  const shown = formatMoney(cents, currency);
+  return `${shown} ${shown.replace(/[\d.,\s-]+$/, "")}${(cents / 100).toFixed(2)}`;
+};
+// the numbers a note may write. Money (a number with its sign) only from money: each offer's price and regular price, a
+// sale's saving, the differences between the prices of the offers it speaks of, and a budget in my words. Any other
+// number also from the offers' names (a size), a sale's percentage (rounded either way) and my words
+type Source = { money: Num[]; all: Num[] };
+function sourceOf(offers: PriceOffer[], cited: PriceOffer[], words: string, currency: string): Source {
+  const money = [words];
+  const other: string[] = [];
   for (const o of offers) {
-    parts.push(o.name, forms(o.price, currency));
+    money.push(forms(o.price, currency));
+    other.push(o.name);
     if (o.regular !== null && o.regular > o.price) {
       const off = (1 - o.price / o.regular) * 100;
-      parts.push(
-        forms(o.regular, currency),
-        forms(o.regular - o.price, currency),
-        `${Math.round(off)}% ${Math.floor(off)}%`,
-      );
+      money.push(forms(o.regular, currency), forms(o.regular - o.price, currency));
+      other.push(`${Math.round(off)}% ${Math.floor(off)}%`);
     }
   }
-  for (const a of cited) for (const b of cited) if (a.price > b.price) parts.push(forms(a.price - b.price, currency));
-  return numbersIn(parts.join(" \n "), true);
+  for (const a of cited) for (const b of cited) if (a.price > b.price) money.push(forms(a.price - b.price, currency));
+  const found = numbersIn(money.join(" \n "), true);
+  return { money: found.filter((x) => x.cur), all: [...found, ...numbersIn(other.join(" \n "), true)] };
 }
-const grounded = (text: string, source: Num[]) => numbersIn(text).every((x) => holds(source, x));
+// money must be money of the same sign: a size's 30 (30 ml) or a sale's 20 (20% off) is never a price of $30 or $20
+const grounded = (text: string, src: Source) =>
+  numbersIn(text).every((x) => (x.cur ? src.money.some((s) => s.n === x.n && s.cur === x.cur) : holds(src.all, x)));
 
 // a kind the model named otherwise, as the page's
 const KIND_WORDS: Record<string, NoteKind> = {
@@ -288,8 +311,10 @@ const KIND_WORDS: Record<string, NoteKind> = {
   warning: "watch-out",
 };
 
-// the notes code keeps: a kind the page knows, offers that are there, and no number that isn't in them; a note that
-// fails is left out and counted. The short answer is checked against every offer; one that fails gives way to code's
+// the notes code keeps: a kind the page knows, offers that are there, and no number that isn't in them. A note with a
+// number that isn't is left out and counted; one of a kind the page doesn't know, or with no words, is left out. The
+// short answer is checked against every offer (differences between any two of them too); one that fails gives way to
+// code's line
 export function checkNotes(
   answer: Notes,
   offers: PriceOffer[],
@@ -313,12 +338,13 @@ export function checkNotes(
       words,
       currency,
     );
-    if (!kind || !text || !grounded(text, source)) {
+    if (!kind || !text) continue;
+    if (!grounded(text, source)) {
       dropped++;
       continue;
     }
     if (notes.length < NOTES) notes.push({ kind, text, offers: cited });
   }
   const short = answer.short.replace(/\s+/g, " ").trim().slice(0, 400);
-  return { short: grounded(short, sourceOf(offers, [], words, currency)) ? short : "", notes, dropped };
+  return { short: grounded(short, sourceOf(offers, offers, words, currency)) ? short : "", notes, dropped };
 }

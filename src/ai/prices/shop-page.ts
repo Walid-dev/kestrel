@@ -17,8 +17,9 @@ const HTML = "text/html,application/xhtml+xml;q=0.9,*/*;q=0.5";
 const MAX_PAGE = 4_000_000;
 const OPTIONS = 8; // a page's variants kept at most
 
-// one thing the page sells at one price: the product, or one of its variants (a size, a colour)
-export type ShopOption = { name: string; price: number; regular: number | null; stock: Stock };
+// one thing the page sells at one price: the product, or one of its variants (a size, a colour). from: the page gives
+// only the low end of its options' prices (a range), so the price may not be the one I want
+export type ShopOption = { name: string; price: number; regular: number | null; stock: Stock; from?: boolean };
 // shop: the page is a shop's (a link worth showing) though it gave no price
 export type ShopRead =
   | {
@@ -201,12 +202,17 @@ const metaOf = (html: string): Record<string, string> => {
   return out;
 };
 
-// money as cents: a number of dollars, or a string with a sign, thousands' separators or a decimal comma
+// money as cents: a number of dollars, or a string with a sign, thousands' separators or a decimal comma. Only the first
+// amount counts (a range, "49.99 - 59.99", gives its low end); its separators are read by their pattern: 1,299.00 and
+// 1.299,00 and 1 299,00 are the same price, and 12,5 is twelve and a half
 export function cents(v: unknown): number | null {
   if (typeof v === "number") return Number.isFinite(v) && v > 0 ? Math.round(v * 100) : null;
   if (typeof v !== "string") return null;
-  let s = v.replace(/[^\d.,]/g, "");
-  if (/,\d{2}$/.test(s) && !/\.\d{2}$/.test(s)) s = s.replace(/[.\s]/g, "").replace(",", ".");
+  const first = /\d(?:[\d.,]|\s(?=\d{3}\b))*/.exec(v);
+  if (!first) return null;
+  let s = first[0].replace(/\s/g, "");
+  if (/^\d{1,3}(\.\d{3})+(,\d{1,2})?$/.test(s)) s = s.replace(/\./g, "").replace(",", ".");
+  else if (/^\d+,\d{1,2}$/.test(s)) s = s.replace(",", ".");
   else s = s.replace(/,/g, "");
   const n = Number.parseFloat(s);
   return Number.isFinite(n) && n > 0 ? Math.round(n * 100) : null;
@@ -226,7 +232,14 @@ const stockOf = (v: unknown): Stock => {
   return STOCK.find(([re]) => re.test(s))?.[1] ?? "unknown";
 };
 
-type Offer = { price: number | null; regular: number | null; currency: string; stock: Stock; name: string };
+type Offer = {
+  price: number | null;
+  regular: number | null;
+  currency: string;
+  stock: Stock;
+  name: string;
+  from: boolean; // an AggregateOffer's low end, its high end higher: a range, not one option's price
+};
 // group: the ids that make variants and a product written twice one product, and a listing's products several
 type LdProduct = { name: string; offers: Offer[]; group: string[]; title: string };
 
@@ -244,7 +257,7 @@ const typesOf = (o: Record<string, unknown>) => asList(o["@type"]).map((t) => St
 export const letters = (s: string) =>
   s
     .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
+    .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
     .replace(/[^a-z0-9]/g, "");
 
@@ -254,13 +267,16 @@ function offerOf(o: Record<string, unknown>): Offer[] {
       x && typeof x === "object" ? offerOf(x as Record<string, unknown>) : [],
     );
     if (inner.length) return inner;
+    const low = cents(o.lowPrice ?? o.price);
+    const high = cents(o.highPrice);
     return [
       {
-        price: cents(o.lowPrice ?? o.price),
+        price: low,
         regular: null,
         currency: str(o.priceCurrency).toUpperCase(),
         stock: stockOf(o.availability),
         name: "",
+        from: low !== null && high !== null && high > low,
       },
     ];
   }
@@ -276,6 +292,7 @@ function offerOf(o: Record<string, unknown>): Offer[] {
       currency: (str(o.priceCurrency) || str(plainSpec?.priceCurrency) || str(struck?.priceCurrency)).toUpperCase(),
       stock: stockOf(o.availability),
       name: str(o.name),
+      from: false,
     },
   ];
 }
@@ -310,7 +327,12 @@ export function readJsonLd(html: string): LdProduct[] {
       const offers = asList(o.offers).flatMap((x) =>
         x && typeof x === "object" ? offerOf(x as Record<string, unknown>) : [],
       );
-      if (offers.length || !variants.length) found.push({ name: str(o.name), offers, group, title });
+      // a group whose variants carry their own prices gives none itself: its own offer is their range
+      const variantsPriced = variants.some(
+        (x) => x && typeof x === "object" && asList((x as Record<string, unknown>).offers).length > 0,
+      );
+      if (!variants.length || (offers.length && !variantsPriced))
+        found.push({ name: str(o.name), offers, group, title });
       for (const x of variants)
         if (x && typeof x === "object")
           walk(x, depth + 1, {
@@ -378,6 +400,7 @@ export function readMeta(html: string): { offer: Offer | null; name: string } {
             ).toUpperCase(),
             stock: stockOf(m["product:availability"] ?? m["og:availability"]),
             name: "",
+            from: false,
           },
     name: m["og:title"] ?? m["twitter:title"] ?? "",
   };
@@ -405,6 +428,7 @@ export function readMicrodata(html: string): { offer: Offer | null; name: string
             currency: (prop("priceCurrency")[0] ?? "").toUpperCase(),
             stock: stockOf(prop("availability")[0]),
             name: "",
+            from: false,
           },
     name: prop("name")[0] ?? "",
   };
@@ -421,8 +445,10 @@ function shopifyAt(page: string): { product: string; cart: string } | null {
   return m ? { product: `${u.origin}${m[1]}/products/${m[2]}.js`, cart: `${u.origin}${m[1]}/cart.js` } : null;
 }
 
-// Shopify's product JSON: every variant, its price in whole cents, no currency; the one in ?variant= first
+// Shopify's product JSON: every variant, its price in whole cents, no currency; the one in ?variant= first. Asked only
+// when the site's robots.txt allows it, as every request here is
 async function shopifyOptions(at: string, first: string | null, deps: ShopDeps, pacer: Pacer): Promise<ShopOption[]> {
+  if (!(await pacer.allowed(at, deps.net))) return [];
   const got = await pacer.turn(at, () =>
     fetchPublic(at, { accept: "application/json", agent: SHOP_AGENT, net: deps.net }),
   );
@@ -462,8 +488,10 @@ async function shopifyOptions(at: string, first: string | null, deps: ShopDeps, 
   return options.slice(0, OPTIONS);
 }
 
-// a shop's own cart, under the page's root, for the currency a Shopify page didn't say
+// a shop's own cart, under the page's root, for the currency a Shopify page didn't say: the last way, since a shop's
+// robots.txt usually keeps readers off its cart, and then it isn't asked
 async function shopifyCurrency(cart: string, deps: ShopDeps, pacer: Pacer): Promise<string> {
+  if (!(await pacer.allowed(cart, deps.net))) return "";
   const got = await pacer.turn(cart, () =>
     fetchPublic(cart, { accept: "application/json", agent: SHOP_AGENT, net: deps.net }),
   );
@@ -496,6 +524,9 @@ export async function readShopPage(url: string, deps: ShopDeps): Promise<ShopRea
     }
     return fail(`the page didn't open (${page.why})`, false);
   }
+  // the page moved to another site: that site's robots.txt has its say too, and a page it keeps readers off goes unread
+  if (hostOf(page.url) !== hostOf(url) && !(await pacer.allowed(page.url, deps.net)))
+    return { ok: false, url: page.url, why: "the shop's robots.txt asks readers to stay off this page", shop: true };
   return readShopHtml({ from: url, url: page.url, text: page.text }, deps);
 }
 
@@ -517,16 +548,24 @@ export async function readShopHtml(
   const dataPrice = priced.length > 0 || tags.offer !== null || micro.offer !== null;
   if (isChallenge(html) && (!dataPrice || html.length < 20_000)) {
     pacer.rest(page.from);
-    return fail("the shop asked for a human check", true);
+    // its title is the check's ("Just a moment..."), never the product's: the link keeps the search's title
+    return { ok: false, url: page.url, why: "the shop asked for a human check", shop: true };
   }
   const shop = meta["og:site_name"] || hostOf(page.url);
   const about = (meta["og:description"] || meta.description || "").replace(/\s+/g, " ").slice(0, 240);
-  const pageCurrency = (
-    priced.flatMap((p) => p.offers).find((o) => o.currency)?.currency ||
-    tags.offer?.currency ||
-    micro.offer?.currency ||
-    ""
-  ).toUpperCase();
+  // the page's currency: mine when any price on it is in mine (a page can list two), else the first it names
+  const named = [
+    ...priced.flatMap((p) => p.offers.map((o) => o.currency)),
+    tags.offer?.currency,
+    micro.offer?.currency,
+    meta["product:price:currency"],
+    meta["og:price:currency"],
+    // a Shopify page's script says which currency it shows ("Shopify.currency = {"active":"CAD"…}")
+    /Shopify\.currency\s*=\s*\{[^}]*?"active"\s*:\s*"([A-Za-z]{3})"/.exec(html)?.[1],
+  ]
+    .map((c) => (c ?? "").toUpperCase())
+    .filter(Boolean);
+  const pageCurrency = named.includes(deps.currency) ? deps.currency : (named[0] ?? "");
   // out of stock in the data only counts when the page's words say it too: a page whose data says OutOfStock until its
   // scripts ask the shop's stock service, and whose words say nothing, has a stock kestrel can't tell (the old reader's
   // first live run read three products as out of stock this way; the one whose page said so was)
@@ -541,7 +580,7 @@ export async function readShopHtml(
       shop,
       name: name || title,
       currency,
-      options: options.map((o) => ({ ...o, stock: stock(o.stock) })),
+      options: options.map((o) => ({ ...o, stock: stock(o.stock), from: o.from ?? false })),
       about,
     };
   };
@@ -556,18 +595,22 @@ export async function readShopHtml(
       return done(title, currency, options);
     }
   }
-  // 2. JSON-LD: the page's own product (the group whose name its title or heading holds, else the first), each variant
-  // or offer with a price; a "related" product beside it never gives a price
+  // 2. JSON-LD: the page's own product (the group whose name its title or heading holds, the longest such name winning,
+  // else the first), each variant or offer with a price; a "related" product beside it never gives a price
   if (priced.length) {
     const groups = groupsOf(priced);
     const heads = [title, h1, titleOf(html)].map(letters).filter((t) => t.length >= 3);
-    const named = (g: LdProduct[]) =>
-      g.some((p) => {
-        const n = letters(p.title || p.name);
-        return n.length >= 3 && heads.some((t) => t.includes(n) || n.includes(t));
-      });
-    const own = groups.find(named) ?? groups[0];
-    const currency = own.flatMap((p) => p.offers).find((o) => o.currency)?.currency || pageCurrency;
+    const fit = (g: LdProduct[]) =>
+      Math.max(
+        0,
+        ...g.map((p) => {
+          const n = letters(p.title || p.name);
+          return n.length >= 3 && heads.some((t) => t.includes(n) || n.includes(t)) ? n.length : 0;
+        }),
+      );
+    const own = groups.reduce((best, g) => (fit(g) > fit(best) ? g : best), groups[0]);
+    const theirs = own.flatMap((p) => p.offers.map((o) => o.currency)).filter(Boolean);
+    const currency = theirs.includes(deps.currency) ? deps.currency : theirs[0] || pageCurrency;
     const options: ShopOption[] = [];
     for (const p of own)
       for (const o of p.offers) {
@@ -579,6 +622,7 @@ export async function readShopHtml(
           price: o.price,
           regular: o.regular && o.regular > o.price ? o.regular : null,
           stock: o.stock,
+          from: o.from,
         });
       }
     if (options.length) return done(own[0].title || own[0].name, currency, options.slice(0, OPTIONS));
@@ -586,9 +630,9 @@ export async function readShopHtml(
   // 3. the price meta tags, then 4. microdata: one price for the page
   for (const o of [tags.offer, micro.offer]) {
     if (o?.price == null) continue;
-    return done(tags.name || micro.name || title, o.currency || pageCurrency, [
-      { name: tags.name || micro.name || title, price: o.price, regular: o.regular, stock: o.stock },
-    ]);
+    // the page's name: its own title or heading before microdata's first name, which is often a breadcrumb's "Home"
+    const name = tags.name || title || micro.name;
+    return done(name, o.currency || pageCurrency, [{ name, price: o.price, regular: o.regular, stock: o.stock }]);
   }
   // a shop's page whose price only its scripts draw: a product in its data, the platform's markers, or a product's
   // meta tags; any other page is no shop's (an article, a review), left out

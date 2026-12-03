@@ -14,6 +14,7 @@ const offer = (n: number, shop: string, name: string, price: number, is: PriceOf
   stock: "in",
   is,
   why: "",
+  from: false,
 });
 const good: PriceResult = {
   product: "Brisk K2 kettle, 1.7 L",

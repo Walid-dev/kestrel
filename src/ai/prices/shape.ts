@@ -18,18 +18,26 @@ export const Understood = z.object({
 export type Understood = z.infer<typeof Understood>;
 
 // a round's new offers sorted (product, variant, alternative or other), each with a few words of why, and what to
-// search next
+// search next. Each item is read on its own: one that can't be read ("n": "#3") is left out, the others stand
+const SortItem = z.object({ n: z.coerce.number().int(), is: text, why: text });
 export const Sorted = z.object({
   offers: z
-    .array(z.object({ n: z.coerce.number().int(), is: text, why: text }))
+    .array(z.unknown())
     .catch([])
-    .default([]),
+    .default([])
+    .transform((items) =>
+      items.flatMap((x) => {
+        const item = SortItem.safeParse(x);
+        return item.success ? [item.data] : [];
+      }),
+    ),
   searches: list,
 });
 
-// the answer: a line or two, then the notes, each a kind, its words and the offers it speaks of
+// the answer: a line or two, then the notes, each a kind, its words and the offers it speaks of. An empty short keeps
+// the notes: code writes its own line in its place
 export const Notes = z.object({
-  short: z.string().min(1),
+  short: text,
   notes: z
     .array(z.object({ kind: text, text, offers: numbers }))
     .catch([])
