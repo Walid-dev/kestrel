@@ -24,6 +24,7 @@ const LIST: [AppName, string][] = [
   ["Tasks", "My list, and the agents'"],
   ["News", "The morning's AI and tech news"],
   ["Research", "Questions answered from the web"],
+  ["Prices", "The best price for what I want"],
   ["Quiz", "Questions from my lessons"],
   ["Applications", "Every application, by state"],
   ["Writing", "Cover letters and answers"],

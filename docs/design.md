@@ -18,7 +18,8 @@ The look since 2026-11-24: small, calm and precise under a mouse, comfortable on
 - **The working colours**, the editor's neon shades: `--pink` (the wolf, needs me, Tasks), `--purple`, `--green` (ok,
   done, diff plus), `--orange` (warnings, asleep), `--yellow` (the moon), `--red` (danger), `--indigo` (News' own blue,
   between the accent and the purple: each app has its own colour), `--lemon` (Notes: a highlighter's lemon, an olive as
-  ink in light; `--lemon-soft` is a note mark's wash), `--teal` (Quiz) and `--magenta` (Writing).
+  ink in light; `--lemon-soft` is a note mark's wash), `--teal` (Quiz), `--magenta` (Writing) and `--violet` (Prices: the widest free gap of hue, between the purple and the
+  magenta).
 - **Words in a colour:** `--tone-text` is how much of a working colour small words take: 100% in dark, 70% in light
   (the rest is `--strong`), so a chip, a tinted eyebrow, `text-tone` and a colour's class (`text-red`) read 4.5:1 in
   both themes (light's tones alone read 2.9 to 4.3). Every rule that colours words reads it (Ask's failed line, the
@@ -255,7 +256,7 @@ reading width is 720.
   `AppIcon` (the icon in its colour, a mark). Home's rows, the tab bar and the dock, PageHead's `app` and the Models
   page's groups (their eyebrows; Ask's group purple, as Ask's mark) read it. Searches green, Chat cyan, Learn purple,
   Notes lemon (a highlighter's: its hue the middle of the widest gap the others leave; the accent is no app's), Tasks
-  pink, News indigo, Research yellow, Quiz teal, Applications orange, Writing magenta, Interview prep
+  pink, News indigo, Research yellow, Prices violet, Quiz teal, Applications orange, Writing magenta, Interview prep
   good; Cost and Models the models' yellow; Live none.
 - `EmptyState` (`web/src/ui/empty.tsx`) — nothing here yet, in one voice, plain text in the flow (no box): `title`,
   `line`, `action`, `detail`. A page whose item is gone says so with it (Notes' reader, a lesson, a quiz, a research

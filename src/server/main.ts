@@ -26,6 +26,7 @@ import { mountLive } from "./live.ts";
 import { mountModels } from "./models.ts";
 import { mountNews } from "./news.ts";
 import { mountNotes } from "./notes.ts";
+import { mountPrices } from "./prices.ts";
 import { mountResearch } from "./research.ts";
 import { startScheduler } from "./scheduler.ts";
 import { mountSearch } from "./search.ts";
@@ -52,6 +53,7 @@ mountModels(app, db, settings);
 mountLearn(app, db, settings);
 mountAsk(app, db, settings);
 mountResearch(app, db, settings);
+mountPrices(app, db, settings);
 mountLetters(app, db, settings);
 mountVoice(app, settings);
 // development gets one made-up pack, so Learn's screens have something honest to show

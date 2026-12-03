@@ -87,6 +87,7 @@ const COLOURS: { group: string; when: string; tokens: [string, string, string][]
       ["--lemon", "Notes: its word, its icon, a note's mark (--lemon-soft)", "tone-lemon, text-lemon"],
       ["--teal", "Quiz: its eyebrow, its icon", "tone-teal"],
       ["--magenta", "Writing: its eyebrow, its icon", "tone-magenta"],
+      ["--violet", "Prices: its eyebrow, its icon, its notes' labels", "tone-violet"],
     ],
   },
   {
@@ -182,6 +183,7 @@ const TONES: Tone[] = [
   "lemon",
   "teal",
   "magenta",
+  "violet",
   "muted",
 ];
 // every app with its colour, as the map has them (Home's order)
@@ -193,6 +195,7 @@ const APP_ORDER: AppName[] = [
   "Tasks",
   "News",
   "Research",
+  "Prices",
   "Quiz",
   "Applications",
   "Writing",
