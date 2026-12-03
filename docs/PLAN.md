@@ -215,6 +215,14 @@ Each gets its own step-by-step plan, reviewed, before it starts.
   Wikidata (the one new outside source); the other brands follow in bands around its prices. A kind nobody covers
   ends with words that say what to try. The plan: [docs/tasks/v1.3-shopping-wide.md](tasks/v1.3-shopping-wide.md).
 
+### v1.4 · Blocked stores in the agent's Chrome (my yes 2026-12-02; built the same day, its commit waits my GO)
+
+- The stores a run turns away from (a 403 or a 429, a day's rest, a human check) get one second read, in the
+  agent's Chrome: a few, one tab at a time, ten seconds apart. A price read there rewrites the row; a human check
+  that ends even there sets the store aside with its link — no hand-off, no solving a check, and a store that asked
+  readers to stay off in its robots.txt is never read there. The plan:
+  [docs/tasks/v1.4-shopping-blocked.md](tasks/v1.4-shopping-blocked.md).
+
 ## The structure
 
 How the one process is organised and who talks to whom: the diagram in

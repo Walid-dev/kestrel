@@ -5,6 +5,23 @@ technical; the plan and the runbook carry the detail.
 
 ## Decided
 
+- **2026-12-02 · The blocked store's second read, in the agent's Chrome (v1.4).** A store the plain reader turned
+  away from (a 403 or a 429, a day's rest, a human check) is read once more in the run, through the agent's Chrome:
+  `scripts/store-read.mjs` connects to the browser's developer-protocol door (127.0.0.1:9222), opens one tab in a
+  background window, waits for the load and a settle, reads the page the tab ends on (address, title, status, HTML)
+  and closes the tab; a refusal, no window, or no finish is a why in words, and the row stays. The run asks the door
+  once before its first second read: a browser not running reads nothing. The read goes through the same store-page
+  reader as the plain read (the split of `readStorePage`: the gate and fetch, then the HTML), so the methods, the
+  refusals and the pacer are unchanged. A run reads at most five such stores, ten seconds apart; a price read
+  rewrites the row and its counts, a product with no maker code takes the page's codes, a check that ends even there
+  or a turn-away there sets the store aside with its link (no retry mark: the set-aside ends the run's story of it).
+  A robots.txt ask is never read there, and the ask stands over a rest. The price checks re-read a store kestrel
+  read in the agent's Chrome as any page's data price; a turn-away there keeps the last reading (a set-aside row
+  rests a day and is tried once more, as ever). No new dependency: node's own WebSocket and child process.
+  Rejected: a hand-off for a human check (a want never waits on a page; the link is in the page — the plan change is
+  in `docs/process.md`); a different reader for the turn-away (a turn-away is a signal, not a wall); a queue or a
+  second run for the turned-away stores; a second browser or a kestrel profile in the agent's Chrome.
+
 - **2026-11-29 · Shopping lists cover price tiers (v1.3, step 1).** The compare asks for the best picks and then
   `best premium|value|cheap <words>`: 9 searches at most, 32 a run. It reads 12 review pages: 6 from the best searches,
   2 per tier, and a short part passes its room on. Each product gets a band against the candidates' median price:

@@ -12,7 +12,12 @@
 // ranked. The page is read by the store-page reader (ai/shopping/product-data.ts), which also gives the buyers' rating
 // and the material, kept on the row. A store left when the searches run out is unsearched, with its search link. A store
 // an open search turns up but neither the region file nor Wikidata names is never read. Every offer is kept by its
-// address, every reading with it.
+// address, every reading with it. A store that turned the plain reader away (it answered 403 or 429, kestrel rests it
+// a day, or it asked for a human check) gets its page read once in the agent's Chrome after the rows are all in: one
+// tab at a time, a gap between each, a few at most; the browser's door is asked once before the first, so a browser
+// that is not running gets no reading and no gaps. A page a human check stops, or a turn-away there too, sets the
+// store aside with its link, and the run goes on; a store that never finished loads leaves the row as the plain
+// reader left it. A robots.txt ask is never read there.
 import type { DatabaseSync } from "node:sqlite";
 import { distinctive, type StoreRead, type Wanted } from "../../ai/shopping/product-data.ts";
 import type { Hit } from "../../ai/web.ts";
@@ -32,6 +37,15 @@ export type OfferDeps = {
   read: boolean; // shopping.read: kestrel reads store pages itself
   search: (q: string) => Promise<Hit[] | null>; // the run's searcher: null once the run's searches are spent
   readPage: (url: string, wanted: Wanted, store: ShopStore) => Promise<StoreRead>;
+  // v1.4: a blocked store's second read in the agent's Chrome (one tab, paced); without it a blocked row stays as the
+  // plain reader left it. null: the tab could not read the page, the row stays
+  browser?: (url: string, wanted: Wanted, store: ShopStore) => Promise<StoreRead | null>;
+  // the gap between two such reads (the tests run them back to back)
+  browserGapMs?: number;
+  // the agent's Chrome's door, asked once before the second read: a browser that is not running gets no reading at
+  // all, and the run spends no gap on a tab that can never open (left out: the door is taken for, the made-up tests
+  // have no door)
+  browserUp?: () => Promise<boolean>;
   site?: (brand: string) => BrandSite | null; // a brand's own store as kestrel knows it (brands.ts)
   scrub: ScrubContext;
   now: () => Date;
@@ -190,6 +204,9 @@ const linkRow = (store: Store, words: string, read: "link" | "unsearched", why: 
   why,
 });
 
+// the cap on one run's second reads in the agent's Chrome: a few at most, one tab at a time
+const BROWSER_READS = 5;
+
 export async function findOffers(
   db: DatabaseSync,
   products: ProductRow[],
@@ -207,6 +224,7 @@ export async function findOffers(
     pages: Map<string, string>; // a readable store's product page, by its domain
     snippets: Map<string, { url: string; cents: number; words: string }>; // a store's search-result price
     looked: Set<string>; // the readable stores already searched
+    learnt: boolean; // the product's maker code, learnt from a store page's data (its later checks match on it)
     ctx: ScrubContext;
   };
   const plans: Plan[] = products.map((p, n) => {
@@ -226,6 +244,7 @@ export async function findOffers(
       pages: new Map(),
       snippets: new Map(),
       looked: new Set(),
+      learnt: false,
       ctx: { ...deps.scrub, phrases: [...deps.scrub.phrases, p.name, ...p.models], keep: [...deps.scrub.keep, ...own] },
     };
   });
@@ -274,43 +293,70 @@ export async function findOffers(
       if (!spent) plan.looked.add(s.domain);
     }
   // the rows: each page read, each store left with its link, a search result's price where nothing better was read
+  // an unreadable page (it didn't open, or refused the region's currency) is kept on its row and never counted
+  const foundKey: Partial<Record<OfferInput["read"], keyof Found>> = {
+    ok: "read",
+    link: "links",
+    blocked: "blocked",
+    unsearched: "unsearched",
+    mismatch: "mismatch",
+  };
+  const keep = (plan: Plan, o: OfferInput, was?: keyof Found) => {
+    // a store whose page gave no price keeps a price its search result showed, as the search result's
+    // never on a page that was another product: its search result was about that page
+    const snip = o.read !== "ok" && o.read !== "mismatch" ? plan.snippets.get(o.store) : undefined;
+    const row: OfferInput = snip
+      ? {
+          ...o,
+          url: o.read === "link" || o.read === "unsearched" ? snip.url : o.url,
+          price: snip.cents,
+          currency: deps.region.currency,
+          method: o.method || "link",
+          words: snip.words,
+          why: `${o.why ? `${o.why}; ` : ""}a search result shows this price: kestrel didn't read it on the store's page`,
+        }
+      : o;
+    saveOffer(db, plan.p.id, row, deps.now());
+    if (was) found[was]--;
+    const key = foundKey[row.read];
+    if (key) found[key]++;
+  };
+  const readRow = (url: string, r: StoreRead, s: ShopStore): OfferInput => ({
+    store: s.domain,
+    url,
+    seller: r.seller,
+    condition: r.condition,
+    price: r.price,
+    regular: r.regular,
+    shipping: r.shipping,
+    currency: r.currency,
+    stock: r.stock,
+    pickup: r.pickup,
+    validUntil: r.validUntil,
+    method: r.method,
+    read: r.read,
+    words: r.words,
+    why: r.why,
+    rating: r.rating ?? null,
+    ratings: r.ratings ?? null,
+    material: r.material ?? "",
+  });
+  const retryable: { plan: Plan; store: ShopStore; url: string; wanted: Wanted }[] = [];
   for (const plan of plans) {
     const { p, wanted } = plan;
-    let learnt = false;
-    const keep = (o: OfferInput) => {
-      // a store whose page gave no price keeps a price its search result showed, as the search result's
-      // never on a page that was another product: its search result was about that page
-      const snip = o.read !== "ok" && o.read !== "mismatch" ? plan.snippets.get(o.store) : undefined;
-      const row: OfferInput = snip
-        ? {
-            ...o,
-            url: o.read === "link" || o.read === "unsearched" ? snip.url : o.url,
-            price: snip.cents,
-            currency: deps.region.currency,
-            method: o.method || "link",
-            words: snip.words,
-            why: `${o.why ? `${o.why}; ` : ""}a search result shows this price: kestrel didn't read it on the store's page`,
-          }
-        : o;
-      saveOffer(db, p.id, row, deps.now());
-      if (row.read === "ok") found.read++;
-      else if (row.read === "link") found.links++;
-      else if (row.read === "blocked") found.blocked++;
-      else if (row.read === "unsearched") found.unsearched++;
-      else if (row.read === "mismatch") found.mismatch++;
-    };
     for (const s of plan.stores) {
       if (s.read === "link") {
-        keep(linkRow(s, plan.words, "link", s.why ?? "this store turns automated readers away"));
+        keep(plan, linkRow(s, plan.words, "link", s.why ?? "this store turns automated readers away"));
         continue;
       }
       if (!deps.read) {
-        keep(linkRow(s, plan.words, "link", "kestrel doesn't read store pages here (shopping.read is off)"));
+        keep(plan, linkRow(s, plan.words, "link", "kestrel doesn't read store pages here (shopping.read is off)"));
         continue;
       }
       const url = plan.pages.get(s.domain);
       if (!url) {
         keep(
+          plan,
           plan.looked.has(s.domain) || !spent
             ? linkRow(s, plan.words, "link", "a search found no page for it at this store")
             : linkRow(s, plan.words, "unsearched", "the run's searches ran out before this store"),
@@ -325,31 +371,42 @@ export async function findOffers(
         continue;
       }
       // a product with no maker code takes the first read page's (its data's mpn or model): later checks match on it
-      if (r.read === "ok" && !p.models.length && !learnt && r.codes?.length) {
-        learnt = true;
+      if (r.read === "ok" && !p.models.length && !plan.learnt && r.codes?.length) {
+        plan.learnt = true;
         setModels(db, p.id, r.codes);
         wanted.codes.push(...r.codes.filter((c) => !wanted.codes.includes(c)));
       }
-      keep({
-        store: s.domain,
-        url,
-        seller: r.seller,
-        condition: r.condition,
-        price: r.price,
-        regular: r.regular,
-        shipping: r.shipping,
-        currency: r.currency,
-        stock: r.stock,
-        pickup: r.pickup,
-        validUntil: r.validUntil,
-        method: r.method,
-        read: r.read,
-        words: r.words,
-        why: r.why,
-        rating: r.rating ?? null,
-        ratings: r.ratings ?? null,
-        material: r.material ?? "",
-      });
+      const row = readRow(url, r, s);
+      // a store that turned the plain reader away gets its page read once in the agent's Chrome after the rows are
+      // all in: its blocked row, with its link, is kept meanwhile
+      if (deps.browser && r.read === "blocked" && r.retry === "browser") {
+        keep(plan, row);
+        retryable.push({ plan, store: s, url, wanted });
+        continue;
+      }
+      keep(plan, row);
+    }
+  }
+  // the second read, in the agent's Chrome: a few at most, one tab at a time, a gap between each. The browser's door
+  // is asked once before the first: a browser that is not running gets no reading, and the run spends no gap on a tab
+  // that can never open. null leaves the row as the plain reader left it; a store the browser turns away or a human
+  // check stops stays set aside with its link, and the run goes on
+  if (deps.browser && (deps.browserUp ? await deps.browserUp() : true)) {
+    const gapMs = deps.browserGapMs ?? 10_000;
+    for (const [i, t] of retryable.slice(0, BROWSER_READS).entries()) {
+      if (i > 0 && gapMs > 0) await new Promise((r) => setTimeout(r, gapMs));
+      deps.step?.(
+        `Finding offers: ${t.plan.p.name} (${t.plan.n + 1} of ${products.length}), reading ${t.store.name} in the agent's Chrome`,
+      );
+      const got = await deps.browser(t.url, t.wanted, t.store);
+      if (got === null || got.read === "blocked") continue;
+      // a product with no maker code takes the second read page's codes, as with the first read: later checks match
+      // on it
+      if (!t.plan.p.models.length && !t.plan.learnt && got.codes?.length) {
+        t.plan.learnt = true;
+        setModels(db, t.plan.p.id, got.codes);
+      }
+      keep(t.plan, readRow(t.url, got, t.store), "blocked");
     }
   }
   return found;

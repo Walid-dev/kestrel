@@ -906,7 +906,7 @@ export function Offers({
         : !products.some((p) => p.offers.some((o) => o.read === "ok"))) && (
         <p className="m-0 text-small text-muted">
           {v.read
-            ? "The stores in Also check turn automated readers away; a later version reads them in the agent's Chrome."
+            ? "The stores in Also check turn automated readers away; a run reads a few of them in the agent's Chrome, and the links that stay are there to open."
             : "Store reading is off in the settings: every store is a link."}
         </p>
       )}

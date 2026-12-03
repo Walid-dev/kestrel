@@ -4,7 +4,9 @@
 // Writing, Checking, Finding offers, Done, each step on the want's row and on Live. A want that names one product finds
 // its offers first, then reads what compares with it. A want that names a brand and no single model (v1.3) finds the
 // brand's own store first (the region file's, else the one Wikidata names), reads up to four of its pieces there and
-// pins them first; the other brands are compared in bands around their prices. Find offers on products I picked runs
+// pins them first; the other brands are compared in bands around their prices. A store the plain reader turned away is
+// read once more in the agent's Chrome — a few, one tab at a time, never a hand-off: a check that ends even there sets
+// the store aside with its link (v1.4). Find offers on products I picked runs
 // that step alone. A failure of the tool (the searches found nothing, no page could be read) ends the run with its
 // words and keeps what the last good run found; a kind no tester or editor covers ends done, with words that say what
 // to try. A restart marks a running want failed. Run again keeps my marks on the products it finds again (by key) and
@@ -44,6 +46,7 @@ import {
   onBrandStore,
   storeHost,
 } from "./brands.ts";
+import { browserUp, NETWORK_BROWSER, readBlockedInBrowser } from "./browser.ts";
 import { draftsDir, loadCategories, saveDraft } from "./categories.ts";
 import {
   type Found,
@@ -116,6 +119,13 @@ export type RunWeb = {
   ) => Promise<StoreRead>;
   // a brand's own product page, read whole on its official set (v1.3); left out, no piece is read
   brandPage?: (url: string, brand: string, sites: string[]) => Promise<BrandRead>;
+  // a store the plain reader turned away, read once in the agent's Chrome (v1.4); left out, a blocked row stays blocked
+  browser?: (
+    url: string,
+    wanted: Wanted,
+    store: ShopStore,
+    textPrice: (text: string, w: Wanted) => Promise<TextPrice | null>,
+  ) => Promise<StoreRead | null>;
   // a brand's official websites: Wikidata, then its store's front page (v1.3); left out, nothing is asked
   lookup?: (brand: string, groups: string[]) => Promise<Looked>;
 };
@@ -147,6 +157,15 @@ export function networkWeb(settings: Settings, region: Region): RunWeb {
       }),
     brandPage: (url, brand, sites) =>
       readBrandPage(url, brand, { currency: region.currency, region: region.key, pacer: PACER, sites }),
+    // v1.4: the blocked store's second read, in the agent's Chrome, through the same store-page reader as the plain read
+    browser: (url, wanted, store, textPrice) =>
+      readBlockedInBrowser(url, wanted, store, NETWORK_BROWSER, {
+        currency: region.currency,
+        modelRules: region.modelRules,
+        region: region.key,
+        pacer: PACER,
+        textPrice,
+      }),
     lookup: async (brand, groups) => {
       const got = await lookupBrand(brand, region, groups);
       return got.ok && got.found ? { ok: true, found: await toRegion(got.found, brand, region) } : got;
@@ -824,11 +843,19 @@ async function offersFor(
   const left = products.filter((p) => p.evidence.from !== "store");
   if (!left.length) return { ...NO_REACH };
   step(`Finding offers (${left.length} ${left.length === 1 ? "product" : "products"})`);
+  // the blocked store's second read, in the agent's Chrome (v1.4): a few, one tab at a time, never a hand-off
+  const browser = web.browser;
   return findOffers(db, left, need, {
     region,
     read: shoppingOf(settings).read,
     search,
     readPage: (url, wanted, store) => web.store(url, wanted, store, textPrice),
+    ...(browser
+      ? {
+          browser: (url: string, wanted: Wanted, store: ShopStore) => browser(url, wanted, store, textPrice),
+          browserUp: () => browserUp(),
+        }
+      : {}),
     site: (brand) => knownSite(db, region, brand),
     scrub: scrubContext(w, need, productsOf(db, w.id)),
     now,

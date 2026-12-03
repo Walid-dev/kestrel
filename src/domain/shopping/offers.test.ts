@@ -2,18 +2,22 @@
 // no search; a mismatch is kept apart; a blocked store keeps its link; a brand store the region doesn't list is never
 // read; the run's search cap leaves unsearched rows; Best price goes only to a verified new total from the page's data,
 // never to a price read from its words; every reading is kept; Run again while a page doesn't open keeps its reading.
+// A store the plain reader turned away is read once in the agent's Chrome (one tab, a few at most): a price read there
+// becomes the row, a human check sets the store aside with its link, a tab that could not read the page leaves the row
+// as it was, and a robots.txt ask is never read there. The door is asked before the first second read, so a browser
+// that is not running reads nothing, and a product with no maker code takes the second read page's codes.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
-import { Pacer, readStorePage, type StoreRead } from "../../ai/shopping/product-data.ts";
+import { none, Pacer, readStorePage, type StoreRead, type Wanted } from "../../ai/shopping/product-data.ts";
 import type { Hit, Reach } from "../../ai/web.ts";
 import { migrate } from "../../db/migrate.ts";
 import { MADE_UP_NEED } from "./made-up.ts";
-import { findOffers, type OfferDeps } from "./offers.ts";
+import { findOffers, type OfferDeps, type ShopStore } from "./offers.ts";
 import type { Region } from "./region.ts";
 import { scrubContext } from "./scrub.ts";
-import { addWant, offersOf, productsOf, readingsOf, saveProduct, updateWant } from "./store.ts";
+import { addWant, getProduct, offersOf, productsOf, readingsOf, saveProduct, updateWant } from "./store.ts";
 import { wantView } from "./view.ts";
 
 const fixture = (name: string) => readFileSync(new URL(`../../ai/shopping/fixtures/${name}`, import.meta.url), "utf8");
@@ -278,4 +282,220 @@ test("a verified brand store is searched in the second pass and read; a look-ali
   pages["https://brisk-outlet.example/p/r7-c"] = { body: fixture("jsonld-sale.html") };
   await findOffers(db, [p], MADE_UP_NEED, brand);
   assert.deepEqual([row()?.read, row()?.why], ["mismatch", "the page's redirects end outside the brand's own site"]);
+});
+
+// a plain reader over made-up pages: the same reader the run uses, its fetch made up here (the run's readPage reads the
+// module's pages; a test that changes a page builds its reader on the changed set)
+const readerOn = (pages: Record<string, { status?: number; body: string }>) => {
+  const reach: Reach = { resolve: async () => ["93.184.215.14"], head: async () => ({ status: 200, location: null }) };
+  const get = (async (input: string | URL | Request) => {
+    const url = String(input);
+    const page = pages[url] ?? { status: 404, body: "" };
+    return new Response(page.body, { status: page.status ?? 200 });
+  }) as typeof fetch;
+  return (url: string, wanted: Wanted, s: ShopStore): Promise<StoreRead> =>
+    readStorePage(url, wanted, {
+      currency: "CAD",
+      storeName: s.name,
+      net: { reach, fetch: get },
+      pacer: new Pacer({ sleep: async () => {} }),
+      textPrice: async () => ({
+        price: { amount: 399.99, words: "Now $399.99" },
+        regular: { amount: 599.99, words: "Was $599.99" },
+        currency: "CAD",
+      }),
+    });
+};
+// what the agent's Chrome comes back with: a price read on the page it opened
+const okInBrowser = (url: string, price: number): StoreRead => ({
+  read: "ok",
+  method: "jsonld",
+  price,
+  regular: null,
+  shipping: null,
+  currency: "CAD",
+  stock: "in",
+  condition: "new",
+  seller: "",
+  pickup: null,
+  validUntil: null,
+  gtin: null,
+  words: "",
+  why: "",
+  url,
+});
+
+test("a store the plain reader turned away is read once in the agent's Chrome, and its row becomes the reading", async () => {
+  const { db, want, deps } = setup();
+  const [p] = productsOf(db, want);
+  const calls: string[] = [];
+  const got = await findOffers(db, [p], MADE_UP_NEED, {
+    ...deps,
+    browserGapMs: 0,
+    browser: async (url) => {
+      calls.push(url);
+      return okInBrowser(url, 41999);
+    },
+  });
+  // only the blocked store's page goes to the tab, once
+  assert.deepEqual(calls, ["https://store-c.example/item/r7c"]);
+  assert.deepEqual(got, { read: 3, links: 2, blocked: 0, unsearched: 0, mismatch: 1 });
+  const row = offersOf(db, p.id).find((o) => o.store === "store-c.example");
+  assert.deepEqual([row?.read, row?.url, row?.price], ["ok", "https://store-c.example/item/r7c", 41999]);
+});
+
+test("a human check, even in the agent's Chrome, sets the store aside with its link and the run goes on", async () => {
+  const { db, want, deps } = setup();
+  const [p] = productsOf(db, want);
+  let calls = 0;
+  const got = await findOffers(db, [p], MADE_UP_NEED, {
+    ...deps,
+    browserGapMs: 0,
+    browser: async () => {
+      calls++;
+      return none(
+        "blocked",
+        "a human check stopped the page, even in the agent's browser: the store is set aside with its link",
+      );
+    },
+  });
+  assert.equal(calls, 1);
+  // the other stores are read as before: the set-aside store costs the run nothing more
+  assert.deepEqual(got, { read: 2, links: 2, blocked: 1, unsearched: 0, mismatch: 1 });
+  const row = offersOf(db, p.id).find((o) => o.store === "store-c.example");
+  // the row stays as the plain reader left it: set aside, with its link
+  assert.equal(row?.read, "blocked");
+  assert.equal(row?.url, "https://store-c.example/item/r7c");
+  assert.match(row?.why ?? "", /it answered 403/);
+});
+
+test("a tab that could not read the page leaves the row as the plain reader left it", async () => {
+  const { db, want, deps } = setup();
+  const [p] = productsOf(db, want);
+  let calls = 0;
+  const got = await findOffers(db, [p], MADE_UP_NEED, {
+    ...deps,
+    browserGapMs: 0,
+    browser: async () => {
+      calls++;
+      return null;
+    },
+  });
+  assert.equal(calls, 1);
+  assert.deepEqual(got, { read: 2, links: 2, blocked: 1, unsearched: 0, mismatch: 1 });
+  const row = offersOf(db, p.id).find((o) => o.store === "store-c.example");
+  assert.deepEqual([row?.read, row?.url], ["blocked", "https://store-c.example/item/r7c"]);
+  assert.match(row?.why ?? "", /it answered 403/);
+});
+
+test("a store that asked readers to stay off in its robots.txt is never read in the agent's Chrome", async () => {
+  const { db, want, deps } = setup();
+  const [p] = productsOf(db, want);
+  const pages = { ...PAGES, "https://store-c.example/robots.txt": { body: "User-agent: *\nDisallow: /\n" } };
+  const calls: string[] = [];
+  const got = await findOffers(db, [p], MADE_UP_NEED, {
+    ...deps,
+    browserGapMs: 0,
+    browser: async (url) => {
+      calls.push(url);
+      return okInBrowser(url, 41999);
+    },
+    readPage: readerOn(pages),
+  });
+  // the ask stands: no second read
+  assert.deepEqual(calls, []);
+  assert.deepEqual(got, { read: 2, links: 2, blocked: 1, unsearched: 0, mismatch: 1 });
+  const row = offersOf(db, p.id).find((o) => o.store === "store-c.example");
+  assert.equal(row?.read, "blocked");
+  assert.match(row?.why ?? "", /robots\.txt/);
+});
+
+test("one run reads no more than a few blocked stores in the agent's Chrome, one tab at a time", async () => {
+  const { db, want, deps } = setup();
+  const [p] = productsOf(db, want);
+  // seven stores that all turn the plain reader away
+  const domains = ["store-a", "store-b", "store-c", "store-e", "store-f", "store-g", "store-h"].map(
+    (n) => `${n}.example`,
+  );
+  const region: Region = { ...REGION, stores: domains.map((d) => store(d)) };
+  const pages: Record<string, { status?: number; body: string }> = {};
+  for (const d of domains) pages[`https://${d}/item/r7c`] = { status: 403, body: "no" };
+  const calls: string[] = [];
+  const got = await findOffers(db, [p], MADE_UP_NEED, {
+    ...deps,
+    region,
+    browserGapMs: 0,
+    search: async (q) => {
+      const site = /site:(\S+)/.exec(q)?.[1];
+      if (site) return [{ title: "Brisk R7-C", url: `https://${site}/item/r7c`, snippet: "" }];
+      return [{ title: "Brisk R7 by Brisk", url: "https://brisk.example/r7", snippet: "" }];
+    },
+    readPage: readerOn(pages),
+    browser: async (url) => {
+      calls.push(url);
+      return okInBrowser(url, 41999);
+    },
+  });
+  // all seven were blocked with their links, then the five first got their second read: one tab at a time
+  assert.equal(calls.length, 5);
+  assert.deepEqual(new Set(calls), new Set(domains.slice(0, 5).map((d) => `https://${d}/item/r7c`)));
+  assert.deepEqual(got, { read: 5, links: 0, blocked: 2, unsearched: 0, mismatch: 0 });
+  const rows = Object.fromEntries(offersOf(db, p.id).map((o) => [o.store, o]));
+  for (const d of domains.slice(0, 5)) assert.equal(rows[d].read, "ok");
+  // the two the run did not get to stay set aside with their links
+  for (const d of domains.slice(5)) {
+    assert.equal(rows[d].read, "blocked");
+    assert.equal(rows[d].url, `https://${d}/item/r7c`);
+  }
+});
+
+test("a browser that is not running gets no second read: the door is asked before the run starts pacing", async () => {
+  const { db, want, deps } = setup();
+  const [p] = productsOf(db, want);
+  let calls = 0;
+  const got = await findOffers(db, [p], MADE_UP_NEED, {
+    ...deps,
+    browserGapMs: 0,
+    browserUp: async () => false,
+    browser: async (url) => {
+      calls++;
+      return okInBrowser(url, 41999);
+    },
+  });
+  assert.equal(calls, 0, "a closed door reads nothing, and spends no gap between reads");
+  assert.deepEqual(got, { read: 2, links: 2, blocked: 1, unsearched: 0, mismatch: 1 });
+  const row = offersOf(db, p.id).find((o) => o.store === "store-c.example");
+  assert.equal(row?.read, "blocked", "the row stands as the plain reader left it");
+});
+
+test("a product with no maker code takes the second read page's codes, as with the first read", async () => {
+  const { db, want, deps } = setup();
+  // a product kestrel has no maker code for, whose one readable store turned the plain reader away: the second
+  // read is its first reading, and the page's data is where its codes come from
+  const p2 = saveProduct(db, want, {
+    key: "brisk r8",
+    name: "Brisk R8",
+    brand: "Brisk",
+    models: [],
+    facts: {},
+    words: { why: [], tradeoff: null, notFor: null, pros: [], cons: [], skip: [] },
+    usual: null,
+    evidence: { sources: 2, a: 1, b: 1, newest: null, thin: false, old: false, refs: [] },
+  });
+  const p = getProduct(db, p2 as string);
+  assert.ok(p);
+  const hit: Hit = { title: "Brisk R8 | Store C", url: "https://store-c.example/item/r8", snippet: "" };
+  const got = await findOffers(db, [p], MADE_UP_NEED, {
+    ...deps,
+    region: { ...REGION, stores: [store("store-c.example")] },
+    search: async (q) => (/site:store-c\.example/.test(q) ? [hit] : []),
+    readPage: readerOn({ "https://store-c.example/item/r8": { status: 403, body: "no" } }),
+    browserGapMs: 0,
+    browser: async (url) => ({ ...okInBrowser(url, 41999), codes: ["R8X"] }),
+  });
+  assert.deepEqual(got, { read: 1, links: 0, blocked: 0, unsearched: 0, mismatch: 0 });
+  const row = offersOf(db, p.id).find((o) => o.store === "store-c.example");
+  assert.equal(row?.read, "ok");
+  // the second read's codes are the product's codes from now on: its later checks match on them
+  assert.deepEqual(getProduct(db, p.id)?.models, ["R8X"]);
 });

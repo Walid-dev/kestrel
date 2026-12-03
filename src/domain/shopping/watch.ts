@@ -4,8 +4,10 @@
 // "new low" stays the verdict's word, so the ping and the sheet never disagree), or comes back in stock. One ping per
 // want per check, its title naming the best price. Only the offers that read well from a page's data are re-read, and a
 // blocked store after it rested a day; a price read from a page's words and a link store never (no model in a check). A
-// page that no longer matches becomes a mismatch. With store reading off (shopping.read) no page is re-read and the
-// last readings stand. A watch ends on its date with one line in the want's log, no ping.
+// page that no longer matches becomes a mismatch. A page that didn't open, and a store that turns the reader away
+// again, say nothing about the price: the last reading stands (a store read in the agent's Chrome answers the plain
+// reader with a turn-away, and its price is its own). With store reading off (shopping.read) no page is re-read and
+// the last readings stand. A watch ends on its date with one line in the want's log, no ping.
 import type { DatabaseSync } from "node:sqlite";
 import type { StoreRead, Wanted } from "../../ai/shopping/product-data.ts";
 import { record } from "../../platform/activity.ts";
@@ -68,6 +70,9 @@ async function checkOne(db: DatabaseSync, p: ProductRow, w: Watch, deps: WatchDe
     // a page that didn't open says nothing about the price: the last reading stands (a price never vanishes for a
     // day over a time-out, and its return is never pinged as back in stock); the next check tries again
     if (r.offline) continue;
+    // a store that turns the reader away again says the same: the last reading stands, the next check tries again
+    // (a store read in the agent's Chrome answers the plain reader with a turn-away, and its price is its own)
+    if (r.read === "blocked") continue;
     saveOffer(
       db,
       p.id,

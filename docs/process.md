@@ -42,6 +42,10 @@ Both work on the repo only, with made-up data. Neither opens my data folder or t
 
 ## Plan changes during the build
 
+- **2026-12-02, v1.4:** v1.2's later step named a hand-off for a human check ("a human check comes to me as a
+  hand-off"). PLAN's out of scope bars solving or going around a check, and a want never stops on a page and waits:
+  the step parks the store with its link and the run goes on. The hand-off idea is rejected in the v1.4 plan's
+  "Rejected".
 - **2026-11-21, after v0.1:** auto mode. The builder builds v0.2 to v0.5 round after round without per-step GOs,
   committing and pushing continuously (this repo only). Each version still gets a written plan, an adversarial
   review of that plan by orchestrated agents before building, the same checks and evals while building, and a

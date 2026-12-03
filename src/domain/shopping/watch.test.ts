@@ -1,8 +1,9 @@
 // The watch on the made-up want: due and not due; only the offers read from a page's data are re-read (never a price
 // from the page's words, a link store or another product's page); the target pings once per crossing; a drop since the
 // watch began pings; back in stock pings; one ping per want; a page that no longer matches becomes a mismatch; a page
-// that didn't open keeps the last reading (no false back-in-stock ping after it); the watch ends on its date with a
-// line in the log, no ping. A stand-in store reader and a stand-in phone.
+// that didn't open keeps the last reading (no false back-in-stock ping after it), and so does a store that turns the
+// reader away again; the watch ends on its date with a line in the log, no ping. A stand-in store reader and a stand-in
+// phone.
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
@@ -169,6 +170,24 @@ test("a page that didn't open keeps the last price: no price gone for a day, no 
   await checkWatches(db, deps);
   const kept = offersOf(db, r7.id).find((o) => o.store === "store-a.example");
   assert.deepEqual([kept?.read, kept?.price], ["ok", 44_900]);
+  at.extra = {};
+  later(25);
+  await checkWatches(db, deps);
+  assert.equal(pings.length, 0);
+  assert.equal(getProduct(db, r7.id)?.watch?.wasOut, false);
+});
+
+test("a store that turns the reader away again keeps its reading: no price gone for a day, no false back-in-stock ping", async () => {
+  const { db, r7, deps, pings, at, later } = setup();
+  await checkWatches(db, deps); // the watch's first price: $449
+  // the store the check re-reads (one read in the agent's Chrome) answers the plain reader with a turn-away
+  at.price = null;
+  at.extra = { read: "blocked", method: "", why: "the store turned the reader away" };
+  later(25);
+  await checkWatches(db, deps);
+  const kept = offersOf(db, r7.id).find((o) => o.store === "store-a.example");
+  assert.deepEqual([kept?.read, kept?.price], ["ok", 44_900]);
+  at.price = 44_900;
   at.extra = {};
   later(25);
   await checkWatches(db, deps);

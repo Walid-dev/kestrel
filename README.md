@@ -1,5 +1,14 @@
 # kestrel
 
+> **This branch keeps v1.4.** It is `main` as it was before Shopping's removal (10d8e9f), plus one commit: a store
+> that turns the plain reader away gets one second read in the agent's Chrome
+> ([the plan](docs/tasks/v1.4-shopping-blocked.md)). Another model built it on 2026-12-02; it was reviewed, and its
+> check passes. It was never merged and never run live.
+>
+> Still open: the big stores are link-only, so they never reach the second read, and a price read there refreshes
+> only when a want runs again. Shopping itself, and why it was removed from `main` (be3235a), is on the branch
+> `shopping`.
+
 My personal app: one Node process on my computer, opened on my phone and on the computer over my private network.
 It replaces my local AI setup one part at a time, starting with **Notes**: a document from my folders or an upload,
 my notes on its words, and the changes the computer's own model proposes — every change shown, placed by code and

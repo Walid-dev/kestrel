@@ -44,6 +44,9 @@ export type StoreRead = {
   why: string; // a read with no price: why, in words
   // the page didn't open (a network failure, a time-out): no answer about the price, so a check keeps the last one
   offline?: boolean;
+  // the plain reader was turned away from this page: one second read, in the agent's Chrome, may still reach it
+  // (v1.4). A store that asked readers to stay off (its robots.txt) never gets this mark: its ask stands
+  retry?: "browser";
   url?: string; // where the page's redirects ended
   // what the matched product's data says beside the price: the buyers' rating out of 5, how many rated, the material
   rating?: number | null;
@@ -80,7 +83,7 @@ const EMPTY: StoreRead = {
   words: "",
   why: "",
 };
-const none = (read: StoreRead["read"], why: string): StoreRead => ({ ...EMPTY, read, why });
+export const none = (read: StoreRead["read"], why: string): StoreRead => ({ ...EMPTY, read, why });
 
 // ── Politeness ───────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -826,19 +829,36 @@ const near = (a: string, b: string) => {
 
 export async function readStorePage(url: string, wanted: Wanted, deps: ReadDeps): Promise<StoreRead> {
   const pacer = deps.pacer ?? PACER;
-  if (pacer.resting(url)) return none("blocked", "the store turned the reader away lately; kestrel rests it a day");
+  // a store's ask stands over a rest (v1.4): a store whose robots.txt says readers stay off is never read in the
+  // agent's Chrome, even if it turned readers away before the ask. A store that turned the plain reader away
+  // lately, and whose ask allows it, gets one second read in the agent's Chrome: the row says that with retry "browser"
   if (!(await pacer.allowed(url, deps.net)))
     return none("blocked", "the store's robots.txt asks readers to stay off this page");
+  if (pacer.resting(url))
+    return { ...none("blocked", "the store turned the reader away lately; kestrel rests it a day"), retry: "browser" };
   const page = await pacer.turn(url, () =>
     fetchPublic(url, { accept: HTML, agent: SHOP_AGENT, maxBytes: MAX_PAGE, net: deps.net }),
   );
   if (!page.ok) {
     if (page.status === 403 || page.status === 429) {
       pacer.rest(url);
-      return none("blocked", `the store turned the reader away (it answered ${page.status})`);
+      return { ...none("blocked", `the store turned the reader away (it answered ${page.status})`), retry: "browser" };
     }
     return { ...none("unreadable", `the page didn't open (${page.why})`), offline: true };
   }
+  return readStorePageHtml({ from: url, url: page.url, text: page.text }, wanted, deps);
+}
+
+// the store-page read of a page that is already in hand: the same methods and the same refusals as readStorePage,
+// without the request. The agent's Chrome hands a blocked store's page over this way (v1.4). from: the address
+// asked for; url: where the page's redirects ended (the same, when the page did not move); text: the page's HTML
+export async function readStorePageHtml(
+  page: { from: string; url: string; text: string },
+  wanted: Wanted,
+  deps: ReadDeps,
+): Promise<StoreRead> {
+  const pacer = deps.pacer ?? PACER;
+  const url = page.from;
   // a brand store known by its official set: a page whose redirects end elsewhere is no page of it
   if (deps.sites?.length && !onSites(page.url, deps.sites)) return none("mismatch", OFF_SITE);
   const html = page.text;
@@ -849,7 +869,7 @@ export async function readStorePage(url: string, wanted: Wanted, deps: ReadDeps)
     ld.some((p) => p.offers.some((o) => o.price !== null)) || meta.offer !== null || micro.offer !== null;
   if (isChallenge(html) && (!dataPrice || html.length < 20_000)) {
     pacer.rest(url);
-    return none("blocked", "the store asked for a human check");
+    return { ...none("blocked", "the store asked for a human check"), retry: "browser" };
   }
   const h1 = asText(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i.exec(html)?.[1] ?? "");
   const said = {
