@@ -1,13 +1,16 @@
 # kestrel
 
-> **This branch keeps v1.4.** It is `main` as it was before Shopping's removal (10d8e9f), plus one commit: a store
-> that turns the plain reader away gets one second read in the agent's Chrome
-> ([the plan](docs/tasks/v1.4-shopping-blocked.md)). Another model built it on 2026-12-02; it was reviewed, and its
-> check passes. It was never merged and never run live.
+> **This branch keeps Shopping.** On 2026-12-03 Shopping was removed from `main` (be3235a). This branch is `main` as
+> it was just before (10d8e9f), with Shopping as it last ran live (v1.2 and v1.3), plus one commit on top: v1.4, a
+> blocked store's second read in the agent's Chrome ([its plan](docs/tasks/v1.4-shopping-blocked.md)), built by
+> another model on 2026-12-02, reviewed, never merged and never run live. Nothing here is deployed.
 >
-> Still open: the big stores are link-only, so they never reach the second read, and a price read there refreshes
-> only when a want runs again. Shopping itself, and why it was removed from `main` (be3235a), is on the branch
-> `shopping`.
+> Where it fell short: it read a fixed list of stores (the region file's, and a brand's own) and never a store a
+> search turned up, so it missed the shops that sell an exact product. Most big stores turned its reader away, a deal
+> verdict needed 30 days of prices, and in v1.4 the big stores are link-only, so they never reach the second read.
+>
+> To bring it back: `main` dropped its tables (migration 034), so a return needs a new migration that creates them
+> again.
 
 My personal app: one Node process on my computer, opened on my phone and on the computer over my private network.
 It replaces my local AI setup one part at a time, starting with **Notes**: a document from my folders or an upload,
