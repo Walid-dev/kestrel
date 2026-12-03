@@ -13,7 +13,7 @@ import { migrate } from "../../db/migrate.ts";
 import type { Settings } from "../../platform/config.ts";
 import type { PriceOffer } from "../../shared/prices.ts";
 import { pricesPage } from "./ask.ts";
-import { checkNotes, leadOf, marked, tidy } from "./compare.ts";
+import { checkNotes, leadOf, marked, roundHits, tidy } from "./compare.ts";
 import { againPrices, deletePrices, getPrices, lastWhere, listPrices, startPrices, sweepPrices } from "./prices.ts";
 
 const product = (name: string, price: number, currency = "CAD") => ({
@@ -168,15 +168,18 @@ test("a run: rounds of searching, reading and sorting, the offers from the pages
       ],
     );
     assert.equal(res.offers[2].why, "the 1 L");
-    // the human check and the other currency are links with their reasons; the article isn't a shop's
+    // the human check and the other currency are links with their reasons, in the order the round opened them (each
+    // search's first page, then each one's second: Shop D, the second search's first, before Shop C); the article isn't
+    // a shop's
     assert.deepEqual(
       res.links.map((l) => [l.url, l.why]),
       [
-        ["https://shop-c.example/k2", "the shop asked for a human check"],
         ["https://shop-d.example/k2", "its prices are in USD, not CAD"],
+        ["https://shop-c.example/k2", "the shop asked for a human check"],
       ],
     );
-    // the made-up code's $20 is left out and counted; the unknown kind is left out too, uncounted
+    // the made-up code's $20 is left out and counted (the 1 L's $69 is $20 under, but the note doesn't list it); the
+    // unknown kind is left out too, uncounted
     assert.deepEqual(
       res.notes.map((n) => n.kind),
       ["best-price", "sale", "best-value"],
@@ -188,7 +191,7 @@ test("a run: rounds of searching, reading and sorting, the offers from the pages
     const calls = (db.prepare("SELECT purpose FROM model_calls ORDER BY rowid").all() as { purpose: string }[]).map(
       (c) => c.purpose,
     );
-    assert.deepEqual(calls, ["prices-understand:v1", "prices-sort:v1", "prices-sort:v1", "prices-notes:v1"]);
+    assert.deepEqual(calls, ["prices-understand:v2", "prices-sort:v2", "prices-sort:v2", "prices-notes:v2"]);
 
     // the list's line and where the next run starts
     const [item] = listPrices(db);
@@ -261,7 +264,7 @@ const offer = (n: number, price: number, rest: Partial<PriceOffer> = {}): PriceO
   ...rest,
 });
 
-test("the note check: a price written two ways, a difference between cited offers, my budget; nothing invented", () => {
+test("the note check: a price written two ways, a difference between cited offers or with my budget; nothing made up", () => {
   const offers = [offer(1, 129999), offer(2, 119900, { regular: 139900 })];
   const got = checkNotes(
     {
@@ -271,6 +274,8 @@ test("the note check: a price written two ways, a difference between cited offer
         { kind: "sale", text: "Shop 2 takes $200 off, 14% off.", offers: [2] },
         { kind: "best value", text: "Shop 2 is $100.99 less than Shop 1.", offers: [1, 2] },
         { kind: "step-up", text: "Shop 1 is $100.99 more.", offers: [1] },
+        { kind: "Better value", text: "Shop 2 leaves $51 of your $1,250.", offers: [2] },
+        { kind: "watch-out", text: "Shop 1 is $110 more.", offers: [1, 2] },
       ],
     },
     offers,
@@ -278,14 +283,112 @@ test("the note check: a price written two ways, a difference between cited offer
     "CAD",
   );
   assert.equal(got.short, "Shop 2 has it for $1,199, under the $1,250 you set.");
-  // a difference counts only between the offers a note cites: the last one cites one offer
+  // a difference holds between the offers a note cites, or one of them and my budget: the step-up cites one offer, and
+  // $110 is no difference at all; "Better value" is the page's best-value
   assert.deepEqual(
     got.notes.map((n) => n.kind),
-    ["best-price", "sale", "best-value"],
+    ["best-price", "sale", "best-value", "best-value"],
   );
-  assert.equal(got.dropped, 1);
+  assert.equal(got.dropped, 2);
   const made = checkNotes({ short: "It costs $999 at Shop 1.", notes: [] }, offers, "", "CAD");
   assert.equal(made.short, ""); // code's own line takes its place
+});
+
+test("the note check: the first live run compared with Shop B's offer without listing it: left out; listed, it holds", () => {
+  // 2026-12-03, the eval's first case on the careful model: each note listed only its own offer, so the notes prompt
+  // now asks for every offer a note compares with
+  const offers = [
+    offer(1, 8499, { shop: "Shop B", name: "Brisk K2 Kettle 1.7 L" }),
+    offer(2, 8900, { shop: "shop-a.example", name: "Brisk K2 Kettle – 1.7 L", regular: 9900 }),
+    offer(3, 7900, { shop: "Shop E", name: "Orla Q3 Quiet Kettle 1.7 L", is: "alternative" }),
+  ];
+  const sale = "shop-a.example lists the same 1.7 L kettle at $89, down from $99 (10 % off), still $4.01 above Shop B.";
+  const orla =
+    "The Orla Q3 Quiet Kettle 1.7 L at $79 is a different brand but the same capacity, $5.99 cheaper than Shop B's Brisk.";
+  const check = (a: number[], b: number[]) =>
+    checkNotes(
+      {
+        short: "",
+        notes: [
+          { kind: "sale", text: sale, offers: a },
+          { kind: "alternative", text: orla, offers: b },
+        ],
+      },
+      offers,
+      "Brisk K2 kettle 1.7 L",
+      "CAD",
+    );
+  assert.equal(check([2], [3]).dropped, 2);
+  const listed = check([2, 1], [3, 1]);
+  assert.equal(listed.dropped, 0);
+  assert.equal(listed.notes.length, 2);
+  // the 2 of K2 and the 1.7 of 1.7 L are no budget: $82.99 ($84.99 less 2) is no gap from one
+  const gap = { kind: "best-price", text: "Shop B's K2 is $82.99 under budget.", offers: [1] };
+  assert.equal(checkNotes({ short: "", notes: [gap] }, offers, "Brisk K2 kettle 1.7 L", "CAD").dropped, 1);
+});
+
+test("the note check: a live run's '$16 over your $90' for a $95 kettle is left out; '$5 over', '0.2 L smaller' hold", () => {
+  // 2026-12-03, the eval's budget case on the careful model, twice in four runs: $16 was the $95 kettle's gap to the
+  // $79 one, which the note didn't list. An invented rating is left out too
+  const offers = [
+    offer(1, 7900, { shop: "Shop G", name: "Orla Q3 Quiet Kettle 1.7 L", is: "alternative" }),
+    offer(2, 8499, { shop: "Shop I", name: "Brisk K2 Kettle 1.7 L", is: "alternative" }),
+    offer(3, 9500, { shop: "Shop H", name: "Fen Silent Kettle 1.5 L", is: "alternative" }),
+  ];
+  const words = "a quiet kettle under $90, is there a better value?";
+  const smaller = "The Fen Silent Kettle at $95 is $5 over your $90 ceiling and is 0.2 L smaller than the other two.";
+  const got = checkNotes(
+    {
+      short: "",
+      notes: [
+        {
+          kind: "watch-out",
+          text: "The Fen Silent Kettle at Shop H is $95, which is $16 over your ceiling, and it is also smaller at 1.5 L versus 1.7 L.",
+          offers: [3],
+        },
+        { kind: "watch-out", text: smaller, offers: [3, 1, 2] },
+        { kind: "best-value", text: "The Orla Q3 is rated 4.6 stars.", offers: [1] },
+      ],
+    },
+    offers,
+    words,
+    "CAD",
+  );
+  assert.deepEqual(
+    got.notes.map((n) => n.text),
+    [smaller],
+  );
+  assert.equal(got.dropped, 2);
+  // listing only its own offer, the size difference has nothing to stand on
+  const alone = checkNotes(
+    { short: "", notes: [{ kind: "watch-out", text: smaller, offers: [3] }] },
+    offers,
+    words,
+    "CAD",
+  );
+  assert.equal(alone.dropped, 1);
+});
+
+test("a round opens each search's best pages in turn, however many results a search brings; a page once", () => {
+  const list = (s: string) => Array.from({ length: 10 }, (_, i) => hit(`https://${s}.example/p${i + 1}`));
+  const short = (hs: { url: string }[]) => hs.map((h) => h.url.slice(8).replace(".example/", " "));
+  assert.deepEqual(short(roundHits(["a", "b", "c", "d"].map(list), new Set(), 12)), [
+    "a p1",
+    "b p1",
+    "c p1",
+    "d p1",
+    "a p2",
+    "b p2",
+    "c p2",
+    "d p2",
+    "a p3",
+    "b p3",
+    "c p3",
+    "d p3",
+  ]);
+  // a page opened in an earlier round, or that two searches found, takes no place
+  const lists = [list("a").slice(0, 2), [hit("https://a.example/p2"), hit("https://e.example/p1")]];
+  assert.deepEqual(short(roundHits(lists, new Set(["https://a.example/p1"]), 12)), ["a p2", "e p1"]);
 });
 
 test("the note check: money only from money, never from a size or a sale's percent or another currency", () => {

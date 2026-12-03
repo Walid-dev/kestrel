@@ -67,6 +67,19 @@ export const tidy = (searches: string[], country: string, done: string[] = []) =
 };
 // one page, however its address is written: no fragment, no trailing slash
 const pageKey = (url: string) => url.replace(/#.*$/, "").replace(/\/+$/, "").toLowerCase();
+// a round's pages: each search's first hit, then each one's second, and so on, so every search has its best pages read
+// however many results a search brings; a page opened in an earlier round, or found twice, takes no place
+export function roundHits(lists: Hit[][], opened: Set<string>, n: number): Hit[] {
+  const seen = new Set(opened);
+  const out: Hit[] = [];
+  for (let i = 0; out.length < n && lists.some((l) => i < l.length); i++)
+    for (const h of lists.map((l) => l[i])) {
+      if (!h || out.length >= n || seen.has(pageKey(h.url))) continue;
+      seen.add(pageKey(h.url));
+      out.push(h);
+    }
+  return out;
+}
 const IS: Record<string, OfferIs | "other"> = {
   product: "product",
   variant: "variant",
@@ -108,15 +121,14 @@ export async function comparePrices(words: string, where: Where, deps: CompareDe
   for (let round = 1; round <= ROUNDS && queries.length > 0 && read < PAGES; round++) {
     rounds = round;
     deps.step(`Round ${round}: searching the web (${plural(queries.length, "search")})`);
-    const hits: Hit[] = [];
+    const lists: Hit[][] = [];
     for (const q of queries) {
       searched.push(q);
-      for (const h of await deps.search(q))
-        if (!opened.has(pageKey(h.url)) && !hits.some((x) => pageKey(x.url) === pageKey(h.url))) hits.push(h);
+      lists.push(await deps.search(q));
     }
-    if (hits.length) found = true;
-    // the first hits, in the order found; the rest wait for a later round's searches to bring them up again
-    const take = hits.slice(0, Math.min(ROUND_PAGES, PAGES - read));
+    if (lists.some((l) => l.length)) found = true;
+    // each search's best pages in turn; the rest wait for a later round's searches to bring them up again
+    const take = roundHits(lists, opened, Math.min(ROUND_PAGES, PAGES - read));
     if (!take.length) break;
     for (const h of take) opened.add(pageKey(h.url));
     deps.step(`Round ${round}: reading ${plural(take.length, "page")}`);
@@ -313,11 +325,20 @@ const forms = (cents: number, currency: string) => {
   return `${shown} ${shown.replace(/[\d.,\s-]+$/, "")}${(cents / 100).toFixed(2)}`;
 };
 // the numbers a note may write. The run's money only from money: each offer's price and regular price, a sale's saving,
-// the differences between the prices of the offers it speaks of, and a number in my words (a budget, "under 90", with
-// its sign or without). Any other number also from the offers' names (a size) and a sale's percentage (rounded either
-// way)
+// a number in my words (a budget, "under 90", with its sign or without), and a difference between two offers the note
+// cites or one of them and my budget ("$5 over your $90"). Any other number also from the offers' names (a size, or two
+// cited offers' sizes apart) and a sale's percentage (rounded either way). A difference with an offer the note doesn't
+// cite never holds: the live runs wrote "$16 over your $90" for a $95 kettle ($16 was its gap to a $79 one)
 type Source = { money: Num[]; all: Num[] };
 function sourceOf(offers: PriceOffer[], cited: PriceOffer[], words: string, currency: string): Source {
+  // my words' numbers are money when they aren't another currency's: a budget is often written bare
+  const said = numbersIn(marked(words, currency), true).filter((x) => x.cur !== "£");
+  const mine = said.map((x) => ({ ...x, cur: "$" }));
+  // a budget to measure a gap from: money in my words, or a bare whole number ("under 90"), never a model's 2 (K2) or
+  // a size's 1.7
+  const budgets = said
+    .filter((x) => !x.unit && (x.cur === "$" || /^\d{2,}$/.test(x.n)))
+    .map((x) => Math.round(Number(x.n) * 100));
   const money: string[] = [];
   const other: string[] = [];
   for (const o of offers) {
@@ -329,16 +350,33 @@ function sourceOf(offers: PriceOffer[], cited: PriceOffer[], words: string, curr
       other.push(`${Math.round(off)}% ${Math.floor(off)}%`);
     }
   }
-  for (const a of cited) for (const b of cited) if (a.price > b.price) money.push(forms(a.price - b.price, currency));
+  const points = [...cited.map((o) => o.price), ...budgets.filter((c) => Number.isFinite(c))];
+  for (const a of cited) for (const p of points) if (p !== a.price) money.push(forms(Math.abs(a.price - p), currency));
   const found = numbersIn(marked(money.join(" \n "), currency), true).filter((x) => x.cur === "$");
-  // my words' numbers are money when they aren't another currency's: a budget is often written bare
-  const mine = numbersIn(marked(words, currency), true)
-    .filter((x) => x.cur !== "£")
-    .map((x) => ({ ...x, cur: "$" }));
   return {
     money: [...found, ...mine],
-    all: [...found, ...mine, ...numbersIn(marked(other.join(" \n "), currency), true)],
+    all: [...found, ...mine, ...numbersIn(marked(other.join(" \n "), currency), true), ...sizesApart(cited)],
   };
+}
+// a size's difference, as a note may write it ("0.2 L smaller"): between two numbers in the names of the offers it
+// cites, to as many places as they have. Never money: a difference of prices is the money check's
+function sizesApart(offers: PriceOffer[]): Num[] {
+  const named = offers.flatMap((o) =>
+    numbersIn(o.name, true)
+      .filter((x) => !x.cur && !x.unit)
+      .map((x) => x.n),
+  );
+  const sizes = [...new Set(named)]
+    .map((n) => ({ v: Number(n), places: n.split(".")[1]?.length ?? 0 }))
+    .filter((x) => Number.isFinite(x.v));
+  const apart: Num[] = [];
+  for (const a of sizes)
+    for (const b of sizes)
+      if (a.v > b.v) {
+        const n = (a.v - b.v).toFixed(Math.max(a.places, b.places));
+        apart.push({ n, unit: "", cur: "" }, { n: String(Number(n)), unit: "", cur: "" });
+      }
+  return apart;
 }
 // the run's money must be money in the offers: a size's 30 (30 ml) or a sale's 20 (20% off) is never a price of $30 or
 // $20; another currency's money is never grounded; a bare number may be any of the offers' numbers
@@ -352,6 +390,9 @@ const KIND_WORDS: Record<string, NoteKind> = {
   cheapest: "best-price",
   "lowest-price": "best-price",
   value: "best-value",
+  "better-value": "best-value",
+  "best-buy": "best-value",
+  "better-buy": "best-value",
   upgrade: "step-up",
   premium: "step-up",
   deal: "sale",

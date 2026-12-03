@@ -5,21 +5,38 @@ technical; the plan and the runbook carry the detail.
 
 ## Decided
 
+- **2026-12-03 · Prices after its first live eval: a note lists the offers it compares; 10 results a search, read in
+  turn.** The first live eval ([docs/eval/2026-12-03-prices.md](eval/2026-12-03-prices.md)) lost true notes to the
+  number check: they compared an offer with one they didn't list. A difference still holds only between offers a note
+  lists, or one of them and my budget (money in my words, or a bare whole number, never a model name's 2); two listed
+  offers' sizes apart hold too ("0.2 L smaller"). The notes prompt asks for every offer a note compares with, and for
+  a best-value note when my words ask about value; "best buy" and "better value" are the page's best-value
+  (PRICES_VERSION 2). Rejected: a difference with any offer, which let "$16 over your $90" through for a $95 kettle
+  twice in four runs ($16 was its gap to a $79 one). oMLX's web search gives 10 results a search (its setting, was 3):
+  Prices opens each search's first result, then each one's second, 12 a round, since in the order found the first
+  search would fill a round; Research keeps its own cap (6 a search, 4 deep). 4 of 4 live runs pass.
+
+- **2026-12-03 · Shopping's data deleted, no copy kept.** Migration 036 deletes the record of Shopping's model calls
+  (`shopping-*` and `ask-shopping:*`), which 034 kept; its tables went in 034. Nothing of Shopping stays in the
+  database. The daily backups from before 2026-12-03 hold it until they roll off (7 days), the deploy's copy before
+  migrations until the next migration. Its code stays on the branch `shopping`.
+
 - **2026-12-03 · Prices (v1.5): the search's shops, their own prices, the model sorting in rounds.** One run per thing
   I want: the model reads my words (the product or the need, the first searches), then up to 3 rounds of search, read
   and sort (30 pages at most); it sorts each new offer (the product, another size, an alternative, or out) and names
   the next searches; then it writes the notes. Prices come only from a shop page's own data (Shopify's product JSON,
   JSON-LD, meta tags, microdata), never from the model: the reader is the branch `shopping`'s, without its product
   checks, since the model sorts, and it asks robots.txt before every request (a Shopify shop's JSON and cart, a site a
-  page moves to). A note's money must be money in the offers (a price, a regular price, a saving, a difference between
-  the offers it cites, my budget, even written bare), in the run's currency by its sign, its code or a dollar's prefix:
+  page moves to). A note's money must be money in the offers (a price, a regular price, a saving, my budget even
+  written bare, a difference between offers it cites or one of them and my budget), in the run's currency by its sign,
+  its code or a dollar's prefix:
   a size's 30 or a sale's 20% never grounds $30 or $20, nor CHF 30, and another currency's money never holds. A page's
   data reads a dot as decimal, as schema.org writes it; its words read dots before groups of three as thousands. A
   note that fails is left out and counted; a short answer that fails gives way to code's line. A price range ("from")
   never leads, and nothing leads when the sorting didn't come. A model step that fails never stops the run. Where I
   buy (a country and its currency) goes with each run, from the phone's region the first time: no new setting; code
   adds the country to any search that leaves it out. A price in another currency is a link, not an offer. The search
-  stays kestrel's own (oMLX's ddgs, 3 results a search, US region): Google in the agent's Chrome only if it misses too
+  stays kestrel's own (oMLX's ddgs, 10 results a search, US region): Google in the agent's Chrome only if it misses too
   much. Prices takes Shopping's violet. Rejected: a store list (Shopping's mistake), the model reading prices from a
   page's words.
 

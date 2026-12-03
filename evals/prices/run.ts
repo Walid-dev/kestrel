@@ -63,26 +63,33 @@ function pagesOf(shops: Shop[], currency: string): Record<string, { body: string
   return pages;
 }
 
-type Result = { model: string; run: number; name: string; pass: boolean; why: string; ms: number };
+type Result = { model: string; run: number; name: string; pass: boolean; why: string; ms: number; wrote: string[] };
 
 async function runOnce(c: Case, settings: ModelSettings, model: string, run: number): Promise<Result> {
   const { net } = internet(pagesOf(c.shops, c.where.currency));
   const { pacer } = madeUpPacer();
   let ms = 0;
+  // the notes the model wrote, before code's checks: a failed run names their kinds, and --live prints them whole
+  let wrote: { kind?: string; text?: string; offers?: number[] }[] = [];
   const got = await comparePrices(c.words, c.where, {
     models: settings,
     model,
     // every search finds every shop of the case, in its order: what to read and how to sort it is the run's
     search: async () => c.shops.map((s) => ({ title: `Made-up ${new URL(s.url).hostname}`, url: s.url, snippet: "" })),
     read: (url) => readShopPage(url, { currency: c.where.currency, net, pacer }),
-    record: (_purpose, answer) => {
+    record: (purpose, answer) => {
       ms += answer.ms;
+      if (purpose.startsWith("prices-notes") && answer.ok)
+        wrote = (answer.value as { notes?: typeof wrote }).notes ?? [];
     },
     step: () => {},
   });
-  if (!got.ok) return { model, run, name: c.name, pass: false, why: got.error, ms };
+  if (!got.ok) return { model, run, name: c.name, pass: false, why: got.error, ms, wrote: [] };
   const judged = score(c.expect, got.result);
-  return { model, run, name: c.name, pass: judged.pass, why: judged.reasons.join("; ").slice(0, 300), ms };
+  const kinds = wrote.map((n) => n.kind).join(", ") || "no notes";
+  const why = judged.pass ? "" : `${judged.reasons.join("; ")} (the model wrote: ${kinds})`;
+  const lines = wrote.map((n) => `${n.kind} ${JSON.stringify(n.offers ?? [])}: ${n.text}`);
+  return { model, run, name: c.name, pass: judged.pass, why: why.slice(0, 300), ms, wrote: lines };
 }
 
 const results: Result[] = [];
@@ -100,6 +107,7 @@ if (values.live) {
         console.error(
           `${r.pass ? "pass" : "FAIL"}  ${model}  run ${run}  ${(r.ms / 1000).toFixed(1)}s  ${c.name}${r.pass ? "" : `  ${r.why}`}`,
         );
+        if (!r.pass) for (const line of r.wrote) console.error(`      ${line}`);
       }
 } else {
   // the stand-in answers the case at hand with its good answers, each step by its prompt's words

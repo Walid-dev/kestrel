@@ -5,7 +5,7 @@
 import { formatMoney } from "../../shared/kinds.ts";
 import { offPercent, type PriceOffer, type Where } from "../../shared/prices.ts";
 
-export const PRICES_VERSION = 1;
+export const PRICES_VERSION = 2;
 export const SYSTEM = "You help one person buy something well. Reply with ONE JSON OBJECT only, no prose around it.";
 
 // what the run understood I want, as every later prompt reads it
@@ -107,16 +107,18 @@ export function notesPrompt(input: { want: Want; words: string; where: Where; of
     "Write my answer, for a person deciding what to buy:",
     "- short: one or two sentences: where what I want costs least, and whether something else is the better buy.",
     "  Answer my question when my words ask one.",
-    "- notes: up to 6, each a kind, one or two sentences, and the numbers of the offers it speaks of:",
+    "- notes: up to 6, each a kind, one or two sentences, and the numbers of every offer it names or compares with:",
     '  "best-price": the cheapest offer of what I want, in stock when one is.',
     '  "best-value": the best buy for what it is: a bigger size for little more, an alternative as good for less.',
     '  "step-up": what more money buys, when it is worth it.',
     '  "alternative": another product worth a look, and why.',
     '  "sale": an offer on sale, and how much it takes off.',
     '  "watch-out": what to check before buying: a tester or another version, out of stock, a price that looks wrong.',
-    "  Leave out a kind with nothing to say.",
-    "Use only the offers above. Every price you write must be one of theirs, written as it is above, and a difference",
-    "must be between two of them. Never invent a code, a shipping cost or a date.",
+    "  Leave out a kind with nothing to say. When my words ask about value, write a best-value note, even when the",
+    "  cheapest offer is the best buy.",
+    "Use only the offers above. Every price you write must be one of theirs, written as it is above. A difference, in",
+    "price or size, must be between offers the note lists, or between one of them and my budget: a note that compares",
+    "with an offer lists it too. Never invent a code, a shipping cost or a date.",
     'Answer: {"short": "<…>", "notes": [{"kind": "best-price", "text": "<…>", "offers": [1]}]}',
   ].join("\n");
 }
