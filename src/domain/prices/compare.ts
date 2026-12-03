@@ -24,6 +24,7 @@ import {
   type PriceNote,
   type PriceOffer,
   type PriceResult,
+  REGION_CURRENCY,
   type Where,
 } from "../../shared/prices.ts";
 import { holds, type Num, numbersIn } from "../grounding.ts";
@@ -50,11 +51,16 @@ export type Compared = { ok: true; result: PriceResult } | { ok: false; error: s
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 // the searches as they will go: trimmed, of a sane length, each naming my country (the search runs as a US user
 // otherwise, and brings shops that price in another currency), each once
-const tidy = (searches: string[], country: string, done: string[] = []) => {
+export const tidy = (searches: string[], country: string, done: string[] = []) => {
+  // the country as a whole word: "US" is not in "USB"
+  const named = new RegExp(
+    `(^|[^\\p{L}\\p{N}])${country.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[^\\p{L}\\p{N}])`,
+    "iu",
+  );
   const out: string[] = [];
   for (const raw of searches) {
     const q = raw.replace(/\s+/g, " ").trim().slice(0, 200);
-    const s = q && !q.toLowerCase().includes(country.toLowerCase()) ? `${q} ${country}` : q;
+    const s = q && !named.test(q) ? `${q} ${country}` : q;
     if (s && !out.includes(s) && !done.includes(s)) out.push(s);
   }
   return out;
@@ -269,17 +275,50 @@ export function leadOf(offers: PriceOffer[], exact: boolean): PriceResult["lead"
   return best ? { price: best.price, shop: best.shop } : null;
 }
 
+// What counts as money in a note is decided by the run's currency: a number with its sign, its code before or after
+// (CHF 30, 30 CAD), or a dollar's prefix (C$30) is the run's money; one with another currency's sign or code is
+// foreign. marked() rewrites both for the check alone: the run's money as "$", any other as "£", which numbersIn reads
+const DOLLARS = new Set(["CAD", "USD", "AUD", "NZD", "SGD", "HKD", "MXN"]);
+const PREFIXED: Record<string, string> = {
+  C: "CAD",
+  CA: "CAD",
+  US: "USD",
+  A: "AUD",
+  AU: "AUD",
+  NZ: "NZD",
+  S: "SGD",
+  HK: "HKD",
+  MX: "MXN",
+};
+const SIGNED: Record<string, string> = { "€": "EUR", "£": "GBP", "¥": "JPY", "₹": "INR" };
+const CODES = [...new Set([...Object.values(REGION_CURRENCY), "CNY", "KRW"])];
+export function marked(text: string, currency: string): string {
+  const MINE = "\uE001";
+  const OTHER = "\uE002";
+  const mark = (code: string) => (code === currency ? MINE : OTHER);
+  // a sign written after its number ("84.99 $") goes before it, unless it starts the next price ("$30 $40")
+  let s = text.replace(/(\d[\d.,]*)\s?([$€£¥₹])(?!\s?\d)/g, "$2$1");
+  s = s.replace(/\b(CA|C|US|AU|A|NZ|S|HK|MX)\$\s?(?=\d)/g, (_m, p: string) => mark(PREFIXED[p] ?? ""));
+  for (const code of CODES)
+    s = s
+      .replace(new RegExp(`\\b${code}\\s?(?=\\d)`, "g"), mark(code))
+      .replace(new RegExp(`(\\d[\\d.,]*)\\s?${code}\\b`, "g"), `${mark(code)}$1`);
+  s = s.replace(/[$€£¥₹]/g, (c) => (c === "$" ? (DOLLARS.has(currency) ? MINE : OTHER) : mark(SIGNED[c] ?? "")));
+  return s.replace(/\uE001/g, "$").replace(/\uE002/g, "£");
+}
+
 // a price as the notes may write it: as the prompt showed it ($1,299 or $449.99) and with two places ($449.00)
 const forms = (cents: number, currency: string) => {
   const shown = formatMoney(cents, currency);
   return `${shown} ${shown.replace(/[\d.,\s-]+$/, "")}${(cents / 100).toFixed(2)}`;
 };
-// the numbers a note may write. Money (a number with its sign) only from money: each offer's price and regular price, a
-// sale's saving, the differences between the prices of the offers it speaks of, and a budget in my words. Any other
-// number also from the offers' names (a size), a sale's percentage (rounded either way) and my words
+// the numbers a note may write. The run's money only from money: each offer's price and regular price, a sale's saving,
+// the differences between the prices of the offers it speaks of, and a number in my words (a budget, "under 90", with
+// its sign or without). Any other number also from the offers' names (a size) and a sale's percentage (rounded either
+// way)
 type Source = { money: Num[]; all: Num[] };
 function sourceOf(offers: PriceOffer[], cited: PriceOffer[], words: string, currency: string): Source {
-  const money = [words];
+  const money: string[] = [];
   const other: string[] = [];
   for (const o of offers) {
     money.push(forms(o.price, currency));
@@ -291,12 +330,22 @@ function sourceOf(offers: PriceOffer[], cited: PriceOffer[], words: string, curr
     }
   }
   for (const a of cited) for (const b of cited) if (a.price > b.price) money.push(forms(a.price - b.price, currency));
-  const found = numbersIn(money.join(" \n "), true);
-  return { money: found.filter((x) => x.cur), all: [...found, ...numbersIn(other.join(" \n "), true)] };
+  const found = numbersIn(marked(money.join(" \n "), currency), true).filter((x) => x.cur === "$");
+  // my words' numbers are money when they aren't another currency's: a budget is often written bare
+  const mine = numbersIn(marked(words, currency), true)
+    .filter((x) => x.cur !== "£")
+    .map((x) => ({ ...x, cur: "$" }));
+  return {
+    money: [...found, ...mine],
+    all: [...found, ...mine, ...numbersIn(marked(other.join(" \n "), currency), true)],
+  };
 }
-// money must be money of the same sign: a size's 30 (30 ml) or a sale's 20 (20% off) is never a price of $30 or $20
-const grounded = (text: string, src: Source) =>
-  numbersIn(text).every((x) => (x.cur ? src.money.some((s) => s.n === x.n && s.cur === x.cur) : holds(src.all, x)));
+// the run's money must be money in the offers: a size's 30 (30 ml) or a sale's 20 (20% off) is never a price of $30 or
+// $20; another currency's money is never grounded; a bare number may be any of the offers' numbers
+const grounded = (text: string, src: Source, currency: string) =>
+  numbersIn(marked(text, currency)).every((x) =>
+    x.cur === "$" ? src.money.some((s) => s.n === x.n) : x.cur ? false : holds(src.all, x),
+  );
 
 // a kind the model named otherwise, as the page's
 const KIND_WORDS: Record<string, NoteKind> = {
@@ -339,12 +388,16 @@ export function checkNotes(
       currency,
     );
     if (!kind || !text) continue;
-    if (!grounded(text, source)) {
+    if (!grounded(text, source, currency)) {
       dropped++;
       continue;
     }
     if (notes.length < NOTES) notes.push({ kind, text, offers: cited });
   }
   const short = answer.short.replace(/\s+/g, " ").trim().slice(0, 400);
-  return { short: grounded(short, sourceOf(offers, offers, words, currency)) ? short : "", notes, dropped };
+  return {
+    short: grounded(short, sourceOf(offers, offers, words, currency), currency) ? short : "",
+    notes,
+    dropped,
+  };
 }

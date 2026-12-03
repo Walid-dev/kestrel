@@ -202,18 +202,22 @@ const metaOf = (html: string): Record<string, string> => {
   return out;
 };
 
-// money as cents: a number of dollars, or a string with a sign, thousands' separators or a decimal comma. Only the first
-// amount counts (a range, "49.99 - 59.99", gives its low end); its separators are read by their pattern: 1,299.00 and
-// 1.299,00 and 1 299,00 are the same price, and 12,5 is twelve and a half
-export function cents(v: unknown): number | null {
+// money as cents: a number of dollars, or a string with a sign, separators or a decimal comma. Only the first amount
+// counts (a range, "49.99 - 59.99", gives its low end). With both marks, the last is the decimal one (1,299.00 and
+// 1.299,00 are one price); a comma alone is thousands before groups of three (1,299), else decimal (12,5). A dot alone
+// is decimal in a page's data, as schema.org writes it (29.990 is 29.99); in a page's words (words), a dot before
+// groups of three is thousands (1.299 € and 1.299,- are 1299)
+export function cents(v: unknown, words = false): number | null {
   if (typeof v === "number") return Number.isFinite(v) && v > 0 ? Math.round(v * 100) : null;
   if (typeof v !== "string") return null;
   const first = /\d(?:[\d.,]|\s(?=\d{3}\b))*/.exec(v);
   if (!first) return null;
-  let s = first[0].replace(/\s/g, "");
-  if (/^\d{1,3}(\.\d{3})+(,\d{1,2})?$/.test(s)) s = s.replace(/\./g, "").replace(",", ".");
-  else if (/^\d+,\d{1,2}$/.test(s)) s = s.replace(",", ".");
-  else s = s.replace(/,/g, "");
+  let s = first[0].replace(/\s/g, "").replace(/[.,]+$/, "");
+  const dot = s.lastIndexOf(".");
+  const comma = s.lastIndexOf(",");
+  if (dot >= 0 && comma >= 0) s = dot > comma ? s.replace(/,/g, "") : s.replace(/\./g, "").replace(",", ".");
+  else if (comma >= 0) s = /^\d{1,3}(,\d{3})+$/.test(s) ? s.replace(/,/g, "") : s.replace(",", ".");
+  else if (words && /^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, "");
   const n = Number.parseFloat(s);
   return Number.isFinite(n) && n > 0 ? Math.round(n * 100) : null;
 }
@@ -417,7 +421,19 @@ export function readMicrodata(html: string): { offer: Offer | null; name: string
     }
     return out.filter(Boolean);
   };
-  const price = cents(prop("price")[0] ?? prop("lowPrice")[0]);
+  // a price in an attribute (content, value) is data; one in the element's own words reads as words
+  const priceOf = (name: string): number | null => {
+    for (const m of html.matchAll(
+      new RegExp(`<([a-z0-9]+)\\b[^>]*itemprop\\s*=\\s*["']${name}["'][^>]*>([^<]*)`, "gi"),
+    )) {
+      const a = attrsOf(m[0]);
+      const data = a.content ?? a.value;
+      const got = data !== undefined ? cents(decode(data)) : cents(decode(m[2] ?? ""), true);
+      if (got !== null) return got;
+    }
+    return null;
+  };
+  const price = priceOf("price") ?? priceOf("lowPrice");
   return {
     offer:
       price === null
@@ -436,6 +452,9 @@ export function readMicrodata(html: string): { offer: Offer | null; name: string
 
 // ── Reading one shop page ────────────────────────────────────────────────────────────────────────────────────────
 
+// whether a site's robots.txt lets this reader ask for an address: what the shared fetch asks before each one
+const allowOf = (deps: ShopDeps, pacer: Pacer) => (url: string) => pacer.allowed(url, deps.net);
+
 // Shopify's own addresses for a product page: its product JSON, by the handle in the address (also
 // /collections/<x>/products/<handle>), and its cart, both under the page's root, the part of its path before them. A
 // shop's market for the region lives there ("/en-ca"), and the shop's top answers its main market's prices
@@ -450,7 +469,7 @@ function shopifyAt(page: string): { product: string; cart: string } | null {
 async function shopifyOptions(at: string, first: string | null, deps: ShopDeps, pacer: Pacer): Promise<ShopOption[]> {
   if (!(await pacer.allowed(at, deps.net))) return [];
   const got = await pacer.turn(at, () =>
-    fetchPublic(at, { accept: "application/json", agent: SHOP_AGENT, net: deps.net }),
+    fetchPublic(at, { accept: "application/json", agent: SHOP_AGENT, net: deps.net, allow: allowOf(deps, pacer) }),
   );
   if (!got.ok) return [];
   let product: { title?: unknown; variants?: unknown };
@@ -493,7 +512,7 @@ async function shopifyOptions(at: string, first: string | null, deps: ShopDeps, 
 async function shopifyCurrency(cart: string, deps: ShopDeps, pacer: Pacer): Promise<string> {
   if (!(await pacer.allowed(cart, deps.net))) return "";
   const got = await pacer.turn(cart, () =>
-    fetchPublic(cart, { accept: "application/json", agent: SHOP_AGENT, net: deps.net }),
+    fetchPublic(cart, { accept: "application/json", agent: SHOP_AGENT, net: deps.net, allow: allowOf(deps, pacer) }),
   );
   if (!got.ok) return "";
   try {
@@ -514,19 +533,25 @@ export async function readShopPage(url: string, deps: ShopDeps): Promise<ShopRea
   if (!(await pacer.allowed(url, deps.net)))
     return fail("the shop's robots.txt asks readers to stay off this page", true);
   if (pacer.resting(url)) return fail("the shop turned the reader away lately, so kestrel rests it a day", true);
+  // robots.txt is asked before each address the page moves to, too: the shared fetch asks it, a move to another site
+  // reading that site's (allowOf)
   const page = await pacer.turn(url, () =>
-    fetchPublic(url, { accept: HTML, agent: SHOP_AGENT, maxBytes: MAX_PAGE, net: deps.net }),
+    fetchPublic(url, {
+      accept: HTML,
+      agent: SHOP_AGENT,
+      maxBytes: MAX_PAGE,
+      net: deps.net,
+      allow: allowOf(deps, pacer),
+    }),
   );
   if (!page.ok) {
     if (page.status === 403 || page.status === 429) {
       pacer.rest(url);
       return fail(`the shop turned the reader away (it answered ${page.status})`, true);
     }
+    if (/robots\.txt/.test(page.why)) return fail("the shop's robots.txt asks readers to stay off this page", true);
     return fail(`the page didn't open (${page.why})`, false);
   }
-  // the page moved to another site: that site's robots.txt has its say too, and a page it keeps readers off goes unread
-  if (hostOf(page.url) !== hostOf(url) && !(await pacer.allowed(page.url, deps.net)))
-    return { ok: false, url: page.url, why: "the shop's robots.txt asks readers to stay off this page", shop: true };
   return readShopHtml({ from: url, url: page.url, text: page.text }, deps);
 }
 
@@ -595,20 +620,31 @@ export async function readShopHtml(
       return done(title, currency, options);
     }
   }
-  // 2. JSON-LD: the page's own product (the group whose name its title or heading holds, the longest such name winning,
-  // else the first), each variant or offer with a price; a "related" product beside it never gives a price
+  // 2. JSON-LD: the page's own product, each variant or offer with a price; a "related" product beside it never gives
+  // one. The page's own is the group whose name its title or heading holds, the longest such name winning (a related
+  // "Brisk K2" never beats "Brisk K2 Kettle 1.7 L"); when no name is held, the shortest name that holds the title (an
+  // accessory's "Brisk K2 Kettle Descaler" never beats the kettle's own); else the first
   if (priced.length) {
     const groups = groupsOf(priced);
     const heads = [title, h1, titleOf(html)].map(letters).filter((t) => t.length >= 3);
-    const fit = (g: LdProduct[]) =>
+    const names = (g: LdProduct[]) => g.map((p) => letters(p.title || p.name)).filter((n) => n.length >= 3);
+    const held = (g: LdProduct[]) =>
       Math.max(
         0,
-        ...g.map((p) => {
-          const n = letters(p.title || p.name);
-          return n.length >= 3 && heads.some((t) => t.includes(n) || n.includes(t)) ? n.length : 0;
-        }),
+        ...names(g)
+          .filter((n) => heads.some((t) => t.includes(n)))
+          .map((n) => n.length),
       );
-    const own = groups.reduce((best, g) => (fit(g) > fit(best) ? g : best), groups[0]);
+    const holding = (g: LdProduct[]) =>
+      Math.min(
+        Number.POSITIVE_INFINITY,
+        ...names(g)
+          .filter((n) => heads.some((t) => n.includes(t)))
+          .map((n) => n.length),
+      );
+    const byHeld = groups.reduce((best, g) => (held(g) > held(best) ? g : best), groups[0]);
+    const own =
+      held(byHeld) > 0 ? byHeld : groups.reduce((best, g) => (holding(g) < holding(best) ? g : best), groups[0]);
     const theirs = own.flatMap((p) => p.offers.map((o) => o.currency)).filter(Boolean);
     const currency = theirs.includes(deps.currency) ? deps.currency : theirs[0] || pageCurrency;
     const options: ShopOption[] = [];

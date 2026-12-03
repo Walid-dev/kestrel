@@ -179,10 +179,24 @@ async function checkOne(url: string, reach: Reach): Promise<URL> {
 // that doesn't answer the HEAD is left to the door as it is (its address was checked). The limit: the door fetches
 // and resolves on its own, so a site that redirects a GET but not a HEAD, or a name that resolves again to a home
 // address, gets past this; only the door refusing home addresses closes that. agent: the reader's own User-Agent,
-// which the HEAD carries (the plain reader's when none is named)
-export async function publicUrl(url: string, reach: Reach = NETWORK, agent = READER_AGENT): Promise<string> {
+// which the HEAD carries (the plain reader's when none is named). allow: a reader with rules of its own (a shop's
+// robots.txt) is asked before each address is, the first and each redirect's; one it refuses throws, in words
+const STAY_OFF = "its robots.txt asks readers to stay off";
+export async function publicUrl(
+  url: string,
+  reach: Reach = NETWORK,
+  agent = READER_AGENT,
+  allow?: (url: string) => Promise<boolean>,
+): Promise<string> {
+  let asked = "";
+  const ask = async (href: string) => {
+    if (!allow || href === asked) return;
+    if (!(await allow(href))) throw new Error(STAY_OFF);
+    asked = href;
+  };
   let u = await checkOne(url, reach);
   for (let hop = 0; hop < HOPS; hop++) {
+    await ask(u.href);
     let moved: { status: number; location: string | null };
     try {
       moved = await reach.head(u.href, agent);
@@ -192,6 +206,7 @@ export async function publicUrl(url: string, reach: Reach = NETWORK, agent = REA
     if (moved.status < 300 || moved.status >= 400 || !moved.location) break;
     u = await checkOne(new URL(moved.location, u).href, reach);
   }
+  await ask(u.href); // the hops can run out on an address not asked about yet
   return u.href;
 }
 
@@ -221,10 +236,18 @@ const PUBLIC_TIMEOUT_MS = 15_000;
 
 // a page or feed from the public web: where its redirects end (each hop checked before it is asked), its words up to
 // the cap (a bigger body is cut there; gzip bytes sent without their header are read too), or why it failed in a few
-// plain words. A 304 is unchanged; any other answer outside 2xx is a failure with its status
+// plain words. A 304 is unchanged; any other answer outside 2xx is a failure with its status. allow: asked before each
+// address is, its redirects' too (publicUrl); News leaves it out
 export async function fetchPublic(
   url: string,
-  opts: { accept?: string; agent?: string; maxBytes?: number; headers?: Record<string, string>; net?: PublicNet } = {},
+  opts: {
+    accept?: string;
+    agent?: string;
+    maxBytes?: number;
+    headers?: Record<string, string>;
+    net?: PublicNet;
+    allow?: (url: string) => Promise<boolean>;
+  } = {},
 ): Promise<Fetched> {
   const net = opts.net ?? {};
   const get = net.fetch ?? fetch;
@@ -236,7 +259,7 @@ export async function fetchPublic(
   try {
     for (let hop = 0; hop < 3; hop++) {
       // the guard's HEAD and the GET go out under the same name
-      const checked = await inTime(publicUrl(at, net.reach, agent), deadline);
+      const checked = await inTime(publicUrl(at, net.reach, agent, opts.allow), deadline);
       res = await get(checked, {
         redirect: "manual",
         signal: deadline,
@@ -290,6 +313,7 @@ function failure(e: unknown): string {
   if (/isn't on the public web/.test(msg)) return "not on the public web";
   if (/doesn't resolve/.test(msg)) return "its name doesn't resolve";
   if (/can't be read/.test(msg)) return "its address can't be read";
+  if (msg === STAY_OFF) return STAY_OFF;
   const code = err?.cause?.code;
   return code ? `the connection failed (${code})` : "the connection failed";
 }

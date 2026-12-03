@@ -5,7 +5,7 @@
 // answers.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { internet, madeUpPacer, productPage } from "./made-up.ts";
+import { internet, ld, madeUpPacer, productPage } from "./made-up.ts";
 import { cents, readShopPage, type ShopRead } from "./shop-page.ts";
 
 const ok = (r: ShopRead) => {
@@ -168,7 +168,7 @@ test("a price range is marked from; a group's own range beside its priced sizes 
   );
 });
 
-test("robots.txt is asked before a Shopify cart and after a move to another site; Shopify's script names the currency", async () => {
+test("robots.txt is asked before a Shopify cart and before a move to another site; Shopify's script names the currency", async () => {
   const shopify = (title: string, script = "") =>
     `<html><head><title>${title}</title><script src="https://cdn.shopify.com/s/x.js"></script>${script}</head><body><h1>${title}</h1></body></html>`;
   const product = JSON.stringify({ title: "Fen Kettle", variants: [{ id: 1, title: "Default Title", price: 7500 }] });
@@ -196,6 +196,33 @@ test("robots.txt is asked before a Shopify cart and after a move to another site
   assert.deepEqual(n.options, [{ name: "Fen Kettle", price: 7500, regular: null, stock: "unknown", from: false }]);
   const o = await read("https://shop-o.example/fen");
   assert.ok(!o.ok && /robots\.txt asks readers to stay off/.test(o.why));
+  // the other site's page was never asked for: its robots.txt was read first
+  assert.ok(!asked.includes("https://elsewhere.example/private/fen"));
+});
+
+test("robots.txt is asked before Shopify's product data and before a move on the same site", async () => {
+  const page = `<html><head><title>Fen Kettle</title><script src="https://cdn.shopify.com/s/x.js"></script></head>
+    <body><h1>Fen Kettle</h1>${ld({ "@type": "Product", name: "Fen Kettle", offers: { price: 75, priceCurrency: "CAD" } })}</body></html>`;
+  const { net, asked } = internet({
+    // a site that keeps readers off its product data: the page's own JSON-LD gives the price instead
+    "https://shop-t.example/robots.txt": { body: "User-agent: *\nDisallow: /products/*.js" },
+    "https://shop-t.example/products/fen": { body: page },
+    "https://shop-t.example/products/fen.js": { body: "{}" },
+    // a page that moves to a path the site keeps readers off
+    "https://shop-u.example/robots.txt": { body: "User-agent: *\nDisallow: /private" },
+    "https://shop-u.example/fen": { status: 302, body: "", location: "/private/fen" },
+    "https://shop-u.example/private/fen": { body: page },
+  });
+  const { pacer } = madeUpPacer();
+  const t = ok(await readShopPage("https://shop-t.example/products/fen", { currency: "CAD", net, pacer }));
+  assert.deepEqual(
+    t.options.map((o) => o.price),
+    [7500],
+  );
+  assert.ok(!asked.includes("https://shop-t.example/products/fen.js"));
+  const u = await readShopPage("https://shop-u.example/fen", { currency: "CAD", net, pacer });
+  assert.ok(!u.ok && /robots\.txt asks readers to stay off/.test(u.why));
+  assert.ok(!asked.includes("https://shop-u.example/private/fen"));
 });
 
 test("a page in two currencies gives mine; the product the page is named for wins over a related one", async () => {
@@ -226,10 +253,31 @@ test("a page in two currencies gives mine; the product the page is named for win
     q.options.map((o) => [o.name, o.price]),
     [["Brisk K2 Kettle 1.7 L Steel", 8900]],
   );
+  // an accessory whose longer name holds the page's title never beats the product the title names
+  const kettle = { "@type": "Product", name: "Brisk K2 Kettle", offers: { price: 89, priceCurrency: "CAD" } };
+  const tablets = {
+    "@type": "Product",
+    name: "Brisk K2 Kettle Descaler Tablets",
+    offers: { price: 12, priceCurrency: "CAD" },
+  };
+  const { net: net2 } = internet({
+    "https://shop-v.example/k2": {
+      body: productPage({ site: "Shop V", title: "Brisk K2 Kettle", data: [tablets, kettle] }),
+    },
+  });
+  const v = ok(await readShopPage("https://shop-v.example/k2", { currency: "CAD", net: net2, pacer }));
+  assert.deepEqual(
+    v.options.map((o) => [o.name, o.price]),
+    [["Brisk K2 Kettle", 8900]],
+  );
 });
 
 test("prices in every common writing; a page's name is its own, never a breadcrumb's; a check's title isn't a name", async () => {
-  assert.equal(cents("1.299 €"), 129900);
+  // a page's data writes a decimal point (schema.org); its words may write thousands with dots
+  assert.equal(cents("29.990"), 2999);
+  assert.equal(cents("1.299 €", true), 129900);
+  assert.equal(cents("1.299,-", true), 129900);
+  assert.equal(cents("1.234,56"), 123456);
   assert.equal(cents("1 299,00 €"), 129900);
   assert.equal(cents("1,299.99"), 129999);
   assert.equal(cents("12,5"), 1250);

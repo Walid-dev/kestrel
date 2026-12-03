@@ -13,7 +13,7 @@ import { migrate } from "../../db/migrate.ts";
 import type { Settings } from "../../platform/config.ts";
 import type { PriceOffer } from "../../shared/prices.ts";
 import { pricesPage } from "./ask.ts";
-import { checkNotes, leadOf } from "./compare.ts";
+import { checkNotes, leadOf, marked, tidy } from "./compare.ts";
 import { againPrices, deletePrices, getPrices, lastWhere, listPrices, startPrices, sweepPrices } from "./prices.ts";
 
 const product = (name: string, price: number, currency = "CAD") => ({
@@ -396,4 +396,43 @@ test("a run whose sorting fails: offers unsorted, no best price; every search na
   } finally {
     await model.close();
   }
+});
+
+test("money is the run's currency's: its sign, its code before or after, a dollar's prefix; a bare budget counts", () => {
+  assert.equal(marked("CHF 30, 45 CHF, $12, 84.99 $ and €5", "CHF"), "$30, $45, £12, £84.99 and £5");
+  assert.equal(marked("C$30, US$30, $30 $40, ₹30", "CAD"), "$30, £30, $30 $40, £30");
+  const chf = [offer(1, 4500, { name: "Fen serum 30 ml" })];
+  const notes = (texts: string[]) => texts.map((text) => ({ kind: "watch-out", text, offers: [1] }));
+  // in a franc run, "CHF 30" leans on no price (the 30 is a size); "CHF 45" is the price; "30 SEK" is another currency
+  const got = checkNotes(
+    { short: "", notes: notes(["It is CHF 30.", "It is CHF 45.", "It is 30 SEK."]) },
+    chf,
+    "",
+    "CHF",
+  );
+  assert.deepEqual(
+    got.notes.map((n) => n.text),
+    ["It is CHF 45."],
+  );
+  // a rupee run: ₹30 is no price of a 30 ml bottle
+  const inr = [offer(1, 450000, { name: "Fen serum 30 ml" })];
+  assert.equal(checkNotes({ short: "", notes: notes(["Only ₹30."]) }, inr, "", "INR").dropped, 1);
+  // a budget written bare in my words is money
+  const cad = [offer(1, 8499)];
+  const kept = checkNotes(
+    { short: "", notes: notes(["Under your $90 budget: $84.99."]) },
+    cad,
+    "a kettle under 90",
+    "CAD",
+  );
+  assert.equal(kept.notes.length, 1);
+  // another currency's money is never grounded, even when the number matches
+  assert.equal(checkNotes({ short: "", notes: notes(["It is 84.99 USD there."]) }, cad, "", "CAD").dropped, 1);
+});
+
+test("every search names the country, as a whole word", () => {
+  assert.deepEqual(tidy(["USB-C charger", "USB-C charger US", "kettle"], "US"), ["USB-C charger US", "kettle US"]);
+  assert.deepEqual(tidy(["Brisk K2 price", "Brisk K2 Canada"], "Canada", ["Brisk K2 Canada"]), [
+    "Brisk K2 price Canada",
+  ]);
 });
