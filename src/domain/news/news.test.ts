@@ -467,6 +467,19 @@ function withYesterday() {
   return db;
 }
 
+test("a story Research answered opens that answer: the newest one asked with its headline", () => {
+  const db = withYesterday();
+  const settings = settingsFor("http://127.0.0.1:9/v1");
+  const headline = YESTERDAY.stories[0].headline;
+  assert.equal(newsState(db, settings).deeper[0], null);
+  const put = db.prepare(
+    "INSERT INTO research (id, question, level, state, step, started) VALUES (?, ?, 'quick', 'done', '', ?)",
+  );
+  put.run("r-old", headline, "2026-11-23T09:00:00Z");
+  put.run("r-new", headline, "2026-11-23T10:00:00Z");
+  assert.equal(newsState(db, settings).deeper[0], "r-new");
+});
+
 test("a broken answer fails with its reason; yesterday's brief stays the one shown, and it fed the pick", async () => {
   const db = withYesterday();
   const door = await model(PICK, { content: "Sorry, I can't write that today." });

@@ -6,6 +6,7 @@ import type { Hono } from "hono";
 import { z } from "zod";
 import { openFile, Refused } from "../domain/notes/documents.ts";
 import {
+  againResearch,
   askFirst,
   deleteResearch,
   getResearch,
@@ -42,6 +43,15 @@ export function mountResearch(app: Hono, db: DatabaseSync, settings: Settings) {
       }
     },
   );
+  // the same question again, at its depth and with my answers: a new answer, the old one kept
+  app.post("/api/research/:id/again", (c) => {
+    try {
+      return c.json({ id: againResearch(db, settings, c.req.param("id")) }, 202);
+    } catch (e) {
+      if (e instanceof Refused) return c.json({ error: e.message }, 400);
+      throw e;
+    }
+  });
   // its questions first, when the answer depends on me
   app.post("/api/research/ask", zValidator("json", z.object({ question: z.string().min(1).max(1000) })), async (c) => {
     try {

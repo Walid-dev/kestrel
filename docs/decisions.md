@@ -5,6 +5,13 @@ technical; the plan and the runbook carry the detail.
 
 ## Decided
 
+- **2026-12-03 · A story's Look deeper opens its answer; a report asks again.** Look deeper asked Research the story's
+  headline each time, so pressing it again after coming back started a second answer to the same question. The brief
+  now carries each story's deeper look (Research's newest answer to its headline, `newestAnswers`): the button reads
+  Looked deeper and opens it. A report, done or failed, has Search again: the same question at its depth with my
+  answers as they were (`POST /api/research/:id/again`); the new answer opens and the old one stays in the list.
+  Matched by the question's words, so no new column: a question asked by hand in the same words is the same question.
+
 - **2026-12-03 · Shopping removed.** Shopping read a fixed set of stores (the region file's, and a brand's own) and
   never one an open search turned up, so the shops that sell an exact product here went unchecked; most big stores
   turned its plain reader away too. Removed whole: the app, its pages and routes, its tick, its settings (`shopping`,

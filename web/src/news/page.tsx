@@ -302,7 +302,7 @@ function Day({ day }: { day: string }) {
 // component: every line it reads aloud registers in the page's own render, in the order it is drawn
 function brief(
   run: NewsRun,
-  on: Pick<NewsState, "asked" | "answering" | "starred"> | undefined,
+  on: Pick<NewsState, "asked" | "answering" | "starred" | "deeper"> | undefined,
   say: (text: string) => ReactNode,
 ): ReactNode {
   const b = run.brief as NewsBrief;
@@ -340,6 +340,7 @@ function brief(
                   asked={on?.asked[at] ?? 0}
                   answering={on?.answering[at] ?? false}
                   starred={on?.starred?.[at] ?? false}
+                  deeper={on?.deeper?.[at] ?? null}
                 />
               ))}
             </div>
@@ -365,6 +366,7 @@ function Story({
   asked,
   answering,
   starred,
+  deeper,
 }: {
   n: number;
   story: NewsStory;
@@ -374,6 +376,7 @@ function Story({
   asked: number;
   answering: boolean; // an answer being written: the closed button says so, as Ask's own head does
   starred: boolean;
+  deeper: string | null; // Research's newest answer to its headline: Look deeper opens it instead of asking again
 }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -381,7 +384,7 @@ function Story({
   const star = useStar();
   const on = star.isPending ? star.variables.on : starred;
   const target = useLocation().hash === `#s${n}`;
-  const deeper = useMutation({
+  const look = useMutation({
     mutationFn: async () => {
       const res = await fetch("/api/research", {
         method: "POST",
@@ -392,7 +395,11 @@ function Story({
       if (!res.ok || !j.id) throw new Error(j.error ?? `the server answered ${res.status}`);
       return j.id;
     },
-    onSuccess: (id) => navigate(`/research?open=${encodeURIComponent(id)}`),
+    onSuccess: (id) => {
+      // the story's button opens this answer from now on
+      queryClient.invalidateQueries({ queryKey: ["news"] });
+      navigate(`/research?open=${encodeURIComponent(id)}`);
+    },
   });
   const main = story.links[0];
   const tone = SECTION_TONE[story.section];
@@ -457,18 +464,28 @@ function Story({
                 asked > 0 && <span className="news-ask-count">{asked} asked</span>
               ))}
           </button>
-          <button
-            type="button"
-            className="btn btn-sm btn-quiet"
-            disabled={deeper.isPending}
-            title="Research this story on the web, quickly"
-            onClick={() => deeper.mutate()}
-          >
-            {deeper.isPending ? "Starting…" : "Look deeper →"}
-          </button>
+          {deeper ? (
+            <Link
+              to={`/research?open=${encodeURIComponent(deeper)}`}
+              className="btn btn-sm btn-quiet"
+              title="Open the deeper look on this story: Search again is there"
+            >
+              Looked deeper →
+            </Link>
+          ) : (
+            <button
+              type="button"
+              className="btn btn-sm btn-quiet"
+              disabled={look.isPending}
+              title="Research this story on the web, quickly"
+              onClick={() => look.mutate()}
+            >
+              {look.isPending ? "Starting…" : "Look deeper →"}
+            </button>
+          )}
         </span>
       </div>
-      {deeper.isError && <p className="m-0 text-small text-red">{sentence((deeper.error as Error).message)}</p>}
+      {look.isError && <p className="m-0 text-small text-red">{sentence((look.error as Error).message)}</p>}
       {star.isError && (
         <p className="m-0 text-small text-red" role="alert">
           The star didn't land: {(star.error as Error).message}

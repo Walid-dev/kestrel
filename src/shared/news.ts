@@ -88,6 +88,7 @@ export type NewsRun = {
 // stories, in their order, with whether it is answering on each now and whether each is starred; dayStars: the
 // stories starred from its day in all, an earlier brief's too (they stay when the day is deleted). time: when the
 // morning's brief is written, "08:00"
+// deeper: each story's deeper look, Research's newest answer to its headline (its id, or null)
 export type NewsState = {
   enabled: boolean;
   time: string;
@@ -96,6 +97,7 @@ export type NewsState = {
   asked: number[];
   answering: boolean[];
   starred: boolean[];
+  deeper: (string | null)[];
   dayStars: number;
 };
 

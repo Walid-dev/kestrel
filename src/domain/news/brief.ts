@@ -22,6 +22,7 @@ import {
 import { recordCall } from "../calls.ts";
 import { modelFor } from "../models.ts";
 import { Refused } from "../notes/documents.ts";
+import { newestAnswers } from "../research.ts";
 import { isDue } from "../search/specs.ts";
 import { askedOn } from "./ask.ts";
 import { composeBrief, type WindowItem } from "./compose.ts";
@@ -368,7 +369,8 @@ const runOf = (r: Record<string, unknown>): NewsRun => ({
 
 // the brief to show (the newest written, of a day or of all), and the newest run when it is newer: one being
 // written, or one that failed, while the last good brief stays readable; with how many questions each of its
-// stories was asked, which Ask is answering now, and which stories are starred
+// stories was asked, which Ask is answering now, which stories are starred, and each story's deeper look (Research's
+// newest answer to its headline)
 export function newsState(db: DatabaseSync, settings: Settings, day?: string): NewsState {
   const brief = (
     day
@@ -389,8 +391,12 @@ export function newsState(db: DatabaseSync, settings: Settings, day?: string): N
     brief: shown,
     run: newest && newest.state !== "done" ? runOf(newest) : null,
     ...(shown
-      ? { ...askedOn(db, shown.id, stories), ...starsOn(db, shown.id, shown.day, stories) }
-      : { asked: [], answering: [], starred: [], dayStars: 0 }),
+      ? {
+          ...askedOn(db, shown.id, stories),
+          ...starsOn(db, shown.id, shown.day, stories),
+          deeper: newestAnswers(db, shown.brief?.stories.map((s) => s.headline) ?? []),
+        }
+      : { asked: [], answering: [], starred: [], dayStars: 0, deeper: [] }),
   };
 }
 

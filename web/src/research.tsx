@@ -149,18 +149,16 @@ export function Research() {
   const rest = new URLSearchParams(params);
   rest.delete("open");
   const landing = `/research${rest.size ? `?${rest}` : ""}`;
+  const openId = (id: string) =>
+    setParams((p) => {
+      const next = new URLSearchParams(p);
+      next.set("open", id);
+      return next;
+    });
   return open ? (
-    <ReportView id={open} back={{ to: landing, label: "Research" }} onBack={() => setParams(rest)} />
+    <ReportView id={open} back={{ to: landing, label: "Research" }} onBack={() => setParams(rest)} onOpen={openId} />
   ) : (
-    <Ask
-      onOpen={(id) =>
-        setParams((p) => {
-          const next = new URLSearchParams(p);
-          next.set("open", id);
-          return next;
-        })
-      }
-    />
+    <Ask onOpen={openId} />
   );
 }
 
@@ -569,7 +567,17 @@ function Ask({ onOpen }: { onOpen: (id: string) => void }) {
   );
 }
 
-function ReportView({ id, back, onBack }: { id: string; back: { to: string; label: string }; onBack: () => void }) {
+function ReportView({
+  id,
+  back,
+  onBack,
+  onOpen,
+}: {
+  id: string;
+  back: { to: string; label: string };
+  onBack: () => void;
+  onOpen: (id: string) => void; // another answer, opened in this one's place (Search again's)
+}) {
   const queryClient = useQueryClient();
   const reader = useReader();
   const list = useRef<Spoken[]>([]);
@@ -602,6 +610,25 @@ function ReportView({ id, back, onBack }: { id: string; back: { to: string; labe
       onBack();
     },
   });
+  // the same question again, at its depth and with my answers: the new answer opens, the old one stays in the list
+  const again = useMutation({
+    mutationFn: () => send(`/api/research/${encodeURIComponent(id)}/again`, "POST"),
+    onSuccess: (j) => {
+      queryClient.invalidateQueries({ queryKey: ["research"] });
+      queryClient.invalidateQueries({ queryKey: ["news"] });
+      if (j.id) onOpen(j.id);
+    },
+  });
+  const againButton = (
+    <button type="button" className="btn" disabled={again.isPending} onClick={() => again.mutate()}>
+      {again.isPending ? "Starting…" : "Search again"}
+    </button>
+  );
+  const againError = again.isError && (
+    <p className="m-0 text-small text-red" role="alert">
+      {sentence((again.error as Error).message)}
+    </p>
+  );
   const r = one.data;
   const head = { back, app: "Research", eyebrow: "From the web" } as const;
   // gone (deleted, or an address mistyped): said at once, with the way back; any other failure: Try again
@@ -652,7 +679,8 @@ function ReportView({ id, back, onBack }: { id: string; back: { to: string; labe
   );
   if (!rep)
     return (
-      <Page {...head} line={line} title={r.question}>
+      <Page {...head} line={line} title={r.question} actions={r.state === "failed" ? againButton : undefined}>
+        {againError}
         <Card>
           {r.state === "running" ? (
             <span className="flex items-center gap-3">
@@ -724,9 +752,11 @@ function ReportView({ id, back, onBack }: { id: string; back: { to: string; labe
             >
               Slow
             </button>
+            {againButton}
           </>
         }
       >
+        {againError}
         {/* the report and, in the rail beside it on a computer (under it on a phone), its words, what it wasn't sure
             of and its sources: News' layout, the rail in view under the bar while the report scrolls */}
         <WithRail

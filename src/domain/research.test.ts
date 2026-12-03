@@ -9,14 +9,17 @@ import { test } from "node:test";
 import { askPrompt, planPrompt, reportPrompt } from "../ai/research/prompt.ts";
 import { ResearchReport } from "../ai/research/shape.ts";
 import { migrate } from "../db/migrate.ts";
+import type { Settings } from "../platform/config.ts";
 import { dataDir } from "../platform/paths.ts";
 import {
+  againResearch,
   answersText,
   contextText,
   deleteResearch,
   getResearch,
   listResearch,
   mergeHits,
+  newestAnswers,
   researchContext,
   saveAbout,
   sweepResearch,
@@ -97,6 +100,25 @@ test("a report left running by a restart is marked failed; a finished one lists,
   deleteResearch(db, "r2");
   assert.equal(getResearch(db, "r2"), null);
   assert.throws(() => deleteResearch(db, "nope"), /no such research/);
+});
+
+test("the newest answer to a question asked word for word; asking one again waits for it, and a gone one can't", () => {
+  const base = mkdtempSync(join(tmpdir(), "kestrel-research-"));
+  const db = new DatabaseSync(join(base, "t.db"));
+  migrate(db, join(base, "t.db"));
+  const put = db.prepare(
+    "INSERT INTO research (id, question, level, state, step, started) VALUES (?, ?, 'quick', ?, '', ?)",
+  );
+  put.run("a1", "Why do teapots drip?", "done", "2026-11-22T10:00:00Z");
+  put.run("a2", "Why do teapots drip?", "running", "2026-11-22T11:00:00Z");
+  assert.deepEqual(newestAnswers(db, ["Why do teapots drip?", " Why do teapots drip? ", "What is a kettle?"]), [
+    "a2",
+    "a2",
+    null,
+  ]);
+  const settings = {} as Settings; // both refuse before a model is asked
+  assert.throws(() => againResearch(db, settings, "a2"), /still running/);
+  assert.throws(() => againResearch(db, settings, "nope"), /no such research/);
 });
 
 test("what it knows about me: About me and the context files, cut to fit; the searches never see it", () => {

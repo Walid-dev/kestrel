@@ -112,9 +112,25 @@ export function startResearch(
   settings: Settings,
   input: { question: string; level: Level; answers?: { q: string; a: string }[] },
 ): string {
-  const question = input.question.trim();
-  const level = input.level;
-  const answers = answersText(input.answers);
+  return start(db, settings, input.question, input.level, answersText(input.answers));
+}
+
+// the same question asked again, at its depth and with my answers as they were: a new answer, the old one kept
+export function againResearch(db: DatabaseSync, settings: Settings, id: string): string {
+  const r = getResearch(db, id);
+  if (!r) throw new Refused("no such research");
+  if (r.state === "running") throw new Refused("it is still running: wait for it to end");
+  return start(db, settings, r.question, r.level, r.answers);
+}
+
+// the newest answer to each question asked word for word (News' Look deeper asks a story's headline): its id, or null
+export function newestAnswers(db: DatabaseSync, questions: string[]): (string | null)[] {
+  const newest = db.prepare("SELECT id FROM research WHERE question = ? ORDER BY started DESC LIMIT 1");
+  return questions.map((q) => (newest.get(q.trim()) as { id: string } | undefined)?.id ?? null);
+}
+
+function start(db: DatabaseSync, settings: Settings, asked: string, level: Level, answers: string): string {
+  const question = asked.trim();
   if (!question) throw new Refused("ask something");
   if (question.length > 1000) throw new Refused("a question of 1,000 characters at most");
   if (busy) throw new Refused("a research is running: one at a time, like the model");
