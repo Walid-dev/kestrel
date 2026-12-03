@@ -194,8 +194,8 @@ Each gets its own step-by-step plan, reviewed, before it starts.
 ### v1.2 and v1.3 · Shopping (removed 2026-12-03)
 
 - Built 2026-11-25 to 11-29, then removed: it read a fixed set of stores and never one a search turned up, so it
-  missed the shops that sell an exact product. The list engine it built stays for the homes hunt; the rest is in git
-  history (10d8e9f). The decision: [docs/decisions.md](decisions.md), 2026-12-03.
+  missed the shops that sell an exact product. The list engine it built stays for the homes hunt; the rest stays on
+  the branch `shopping` (10d8e9f), with v1.4 on top: built by another model, never merged. The decision: [docs/decisions.md](decisions.md), 2026-12-03.
 
 ## The structure
 
