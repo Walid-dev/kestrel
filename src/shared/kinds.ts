@@ -1,8 +1,7 @@
 // One list engine for every kind of listing (v1.2). A kind is data: its fields (each with a type, a unit and which way
 // is better), its filters, its sorts and what its card shows. These pure functions filter, count and sort the rows of
-// any kind, and one list part on the web draws them. Shopping's products (a kind per want, its fields that want's
-// criteria) and its offers (a fixed kind) are the first users; the homes hunt is next, as one more kind. Nothing from
-// Node and no zod here: the web imports it.
+// any kind, and one list part on the web draws them. The homes hunt plan builds on it, as one kind of its own.
+// Nothing from Node and no zod here: the web imports it.
 
 export type FieldType = "number" | "score" | "money" | "bool" | "enum" | "text" | "list" | "date";
 export type Field = {

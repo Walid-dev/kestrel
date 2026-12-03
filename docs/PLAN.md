@@ -185,35 +185,17 @@ Each gets its own step-by-step plan, reviewed, before it starts.
   data folder when I have them; nothing waits for them.
 - One home on several sites is one listing. Plain code finds the common scam signs to rent and the condo's risks to
   buy; a deep check on my tap makes the call, and a scam becomes Not real.
-- A third kind of listing on Shopping's kind engine. The sites' own alert emails come first, on my yes to a mailbox,
+- A third kind of listing on the kind engine (`src/shared/kinds.ts`). The sites' own alert emails come first, on my yes to a mailbox,
   read by kestrel's own read-only reader in my data folder; pages only on my yes per site, through one gate. The build
   runs on made-up data; the real hunt waits for v1.0's own collectors and for the agent's Chrome to be kestrel's
   alone. The plan:
   [docs/tasks/v1.1-homes.md](tasks/v1.1-homes.md).
 
-### v1.2 · Shopping (GO 2026-11-25; built and reviewed, the live eval next)
+### v1.2 and v1.3 · Shopping (removed 2026-12-03)
 
-- A list of my wants, each in plain words. Each runs on its own: it understands the kind of product (up to three
-  quick questions, never waiting for them), compares the products worth considering on the criteria that matter for
-  that kind (from the sources that test, every value checked against its source, labels such as best overall and best
-  value computed in code), finds where to buy each pick from the stores' own page data (the stores that turn a plain
-  reader away are links until the agent's Chrome reads them), judges the deal against its own price history, and
-  watches a price when I ask, with a ping on my target or a drop. Ask on each want; nothing of mine goes into a
-  search.
-- Built on shared parts: one list engine for every kind of listing (fields, filters, sorts, a card, marks), Research's
-  page gathering, News' public fetch; a category, a region or a source tier is a data file. The homes hunt follows on
-  the same engine. The plan: [docs/tasks/v1.2-shopping.md](tasks/v1.2-shopping.md).
-
-### v1.3 · Shopping wide (my yes 2026-11-29; built and reviewed, the live run next)
-
-- A want's list covers the price tiers: kestrel searches the best, premium, best-value and cheap picks, reads twelve
-  review pages and lists up to twelve products in price bands, against the list's middle price. The page shows Best
-  overall, Premium, Best value, Best cheap and the rest. A product with no Canadian price is placed by its US list
-  price, and says so.
-- Any item: where nobody tests a kind (clothes, furniture), the list is editors' picks from the editors kestrel lists,
-  and says so. A brand in my words puts its own pieces first, read on its own store, which kestrel finds through
-  Wikidata (the one new outside source); the other brands follow in bands around its prices. A kind nobody covers
-  ends with words that say what to try. The plan: [docs/tasks/v1.3-shopping-wide.md](tasks/v1.3-shopping-wide.md).
+- Built 2026-11-25 to 11-29, then removed: it read a fixed set of stores and never one a search turned up, so it
+  missed the shops that sell an exact product. The list engine it built stays for the homes hunt; the rest is in git
+  history (10d8e9f). The decision: [docs/decisions.md](decisions.md), 2026-12-03.
 
 ## The structure
 

@@ -5,6 +5,17 @@ technical; the plan and the runbook carry the detail.
 
 ## Decided
 
+- **2026-12-03 · Shopping removed.** Shopping read a fixed set of stores (the region file's, and a brand's own) and
+  never one an open search turned up, so the shops that sell an exact product here went unchecked; most big stores
+  turned its plain reader away too. Removed whole: the app, its pages and routes, its tick, its settings (`shopping`,
+  the alerts' `shopping` topic), its two model uses, Ask's helper on its pages and the private-page scrub only it
+  used, its evals, its violet, its styles and `PriceLine`. Migration 034 drops its six tables, each child before its
+  parent, and deletes its model picks, its Ask threads and its activity; the deploy copies the database first. Kept:
+  the model calls (the record of what the models did), the list engine (`src/shared/kinds.ts`,
+  `web/src/ui/kind-list.tsx`: the homes plan builds on it), and the entries below as written. Its plans and code are
+  in git history (10d8e9f); v1.4, built and never merged, is on the local branch `old/shopping-v1.4`. Supersedes every
+  Shopping entry below.
+
 - **2026-11-29 · Shopping lists cover price tiers (v1.3, step 1).** The compare asks for the best picks and then
   `best premium|value|cheap <words>`: 9 searches at most, 32 a run. It reads 12 review pages: 6 from the best searches,
   2 per tier, and a short part passes its room on. Each product gets a band against the candidates' median price:

@@ -18,8 +18,7 @@ The look since 2026-11-24: small, calm and precise under a mouse, comfortable on
 - **The working colours**, the editor's neon shades: `--pink` (the wolf, needs me, Tasks), `--purple`, `--green` (ok,
   done, diff plus), `--orange` (warnings, asleep), `--yellow` (the moon), `--red` (danger), `--indigo` (News' own blue,
   between the accent and the purple: each app has its own colour), `--lemon` (Notes: a highlighter's lemon, an olive as
-  ink in light; `--lemon-soft` is a note mark's wash), `--teal` (Quiz), `--magenta` (Writing) and `--violet` (Shopping:
-  the widest free hue, OKLCH 318°, measured against every tone in both themes).
+  ink in light; `--lemon-soft` is a note mark's wash), `--teal` (Quiz) and `--magenta` (Writing).
 - **Words in a colour:** `--tone-text` is how much of a working colour small words take: 100% in dark, 70% in light
   (the rest is `--strong`), so a chip, a tinted eyebrow, `text-tone` and a colour's class (`text-red`) read 4.5:1 in
   both themes (light's tones alone read 2.9 to 4.3). Every rule that colours words reads it (Ask's failed line, the
@@ -119,25 +118,6 @@ reading width is 720.
   Activity log too, never purple. `.money` is the pay or price pill
   (Mono 500 12, 22 tall) in the money scale's tone. A listing the rules set aside leads its card's head with its
   reason, in the Left out stage's grey ("Left out · US only"), until a stage is pressed. A filter's All comes first.
-  Shopping's labels (Best overall, Premium, Best value, Best cheap, best for a need; "Best cheap", never "Budget",
-  since my budget is on the same page) are one meaning, a role kestrel gave,
-  so one colour: Shopping's violet, the words telling them apart, best overall the filled chip (`.chip-fill`: the tone
-  as its ground, the page's ink as its words); thin evidence is orange, a warning. A price's `.money` pill and its
-  verdict's chip take their tone from one map (`priceTone`, `web/src/shopping/data.ts`), so a price never shows two
-  tones: a new low great, good good, typical fair, high and inflated poor, not enough history grey. A compare want's
-  page is in sections by price tier: Best overall, Premium, Best value, Best cheap, then the rest of the list, each a
-  `SectionHead` (its count, one hint) over its products as cards, two columns from `md`; each finalist shows once
-  (`sectionsOf`, `src/shared/shopping.ts`), an empty section stays out, and the side-by-side table folds under
-  "Compare all side by side". A card a review's list price placed says so under its price note. The sources' tier
-  chips: Tier A green (measured), Tier B and Editors grey (not measured: a hands-on test, an editors' pick, "Chosen by
-  editors, not tested"), Tier C orange (a signal only). An editors' list says so in one muted line above the sections,
-  a card's end says how many picked it ("2 editors"), and the thin-evidence chip stays off there (every pick is an
-  editor's). An offer row shows the buyers' rating and the material when the store page's data gives them, in words
-  on the small step ("Rated 4.6 of 5 by 128 · 100% merino wool"): shown, never ranked. A brand want's page starts
-  with the brand's own section, titled with its name: its pieces read on its store as the same cards, each with its
-  stock, material and buyers' rating there and "its own store" at its end; when its store gave none, the section stays,
-  its hint says why and links the store's front page. Its Premium and Best cheap hints then say "dearer than" and
-  "cheaper than" the brand's pieces. A want with no list shows the run's own words in its empty state.
 - `Dialog` (`web/src/ui/dialog.tsx`) — every box: a native dialog opened with `showModal`, 440 wide (900 with `wide`),
   radius 14, its title on the section step. Props: `open`, `onClose`, `title`, `eyebrow`, `children`, `actions` (the
   main action last), `wide`, `busy`, `alert`. Esc, Back, a tap outside and ✕ close it; typed words stay; focus returns
@@ -181,7 +161,7 @@ reading width is 720.
   or the area it sits in, in a word or two and never its own title again; a child page's says where it sits (its parent
   group, its part and topic), the app's word when it sits nowhere else. The words: Learn "Lessons", Interview prep
   "Answers to say", Quiz "Learn" (it quizzes the lessons), Notes "Documents", Tasks "To do", Research "From the web",
-  Applications and Writing "Jobs", Shopping "To buy", Cost and Models "The models", Chat "Agents". Searches tints its
+  Applications and Writing "Jobs", Cost and Models "The models", Chat "Agents". Searches tints its
   own by the hunt's kind; News' is the day, muted; Live's is the view, muted ("Now", "This week": it has no colour).
   The line under the title is one line, two at most, never a paragraph: facts with the values bold, or a state chip
   and facts; what a page needs explained goes in a hint or a title. A top page's title is the title step; a child page
@@ -241,13 +221,7 @@ reading width is 720.
   the kind has no field for says `words`), each unit in its head and none in the cells, the best value of a number
   column marked by a dot in the money scale's great, "—" for an unknown and "?" for an unsure value, both grey. A
   `wide` column shows from 80rem; narrower, it folds with the page's `detail` into the row's open part, the ▶ at the
-  row's end. Shopping's products and offers are its first users; the homes hunt is the next kind.
-- `PriceLine` (`web/src/ui/price-line.tsx`) — a price over time, small: one stepped line (a price holds until the next
-  reading), its last point a dot in the verdict's tone with a ring of its ground and its value beside it, the regular
-  price dashed and my target a solid great line, each named where it sits, the first day and Now under it. One series,
-  so no legend: the heading over it names it. Hover, a touch or the arrow keys walk the readings with a hairline, a
-  marker and a tip; the page lists the readings under it, so the tip never gates a value. Its strokes don't stretch
-  with the plot (non-scaling), and its labels sit by `--x` and `--y`.
+  row's end. The homes hunt plan builds on it.
 - `SectionHead` (`web/src/ui/section.tsx`) — every section's heading: `title` on the section step, `count` in small
   muted mono beside it, `tone` a dot before it when the colour means something (News' sections, a lesson's state),
   `hint` one quiet line under it, `id` for the section's `aria-labelledby`. Never the count in the section's colour,
@@ -281,7 +255,7 @@ reading width is 720.
   `AppIcon` (the icon in its colour, a mark). Home's rows, the tab bar and the dock, PageHead's `app` and the Models
   page's groups (their eyebrows; Ask's group purple, as Ask's mark) read it. Searches green, Chat cyan, Learn purple,
   Notes lemon (a highlighter's: its hue the middle of the widest gap the others leave; the accent is no app's), Tasks
-  pink, News indigo, Research yellow, Shopping violet, Quiz teal, Applications orange, Writing magenta, Interview prep
+  pink, News indigo, Research yellow, Quiz teal, Applications orange, Writing magenta, Interview prep
   good; Cost and Models the models' yellow; Live none.
 - `EmptyState` (`web/src/ui/empty.tsx`) — nothing here yet, in one voice, plain text in the flow (no box): `title`,
   `line`, `action`, `detail`. A page whose item is gone says so with it (Notes' reader, a lesson, a quiz, a research

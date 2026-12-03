@@ -44,7 +44,7 @@ test("a refused search is tried once more, and the second answer counts", async 
   d.close();
 });
 
-// the first live Shopping run: DuckDuckGo answered with Bing's ads among its results, and they were read as reviews
+// a first live run: DuckDuckGo answered with Bing's ads among its results, and they were read as reviews
 const AD =
   "https://www.bing.com/aclick?ld=e8PKrkzBngJtbdZzo7X3T24TVUCUwt3k33-WCKF0jJIpoTiqiFpsLrzZ_4Qd1iyoyne1TZQjf9IFcvq&u=aHR0cHMlM2ElMmYlMmZ3d3cuY29uc3VtZXJwaWNrcy5vcmc";
 test("ads and tracking redirects never come back from a search, for every app", async () => {

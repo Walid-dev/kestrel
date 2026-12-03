@@ -24,7 +24,6 @@ import { KindFilters, KindList, useKind } from "./ui/kind-list.tsx";
 import { List, Row } from "./ui/list.tsx";
 import { Page, PageHead } from "./ui/page.tsx";
 import { Pills, type Tone } from "./ui/pills.tsx";
-import { PriceLine } from "./ui/price-line.tsx";
 import { RailPart, WithRail } from "./ui/rail.tsx";
 import { SectionHead } from "./ui/section.tsx";
 import { Seg } from "./ui/seg.tsx";
@@ -88,7 +87,6 @@ const COLOURS: { group: string; when: string; tokens: [string, string, string][]
       ["--lemon", "Notes: its word, its icon, a note's mark (--lemon-soft)", "tone-lemon, text-lemon"],
       ["--teal", "Quiz: its eyebrow, its icon", "tone-teal"],
       ["--magenta", "Writing: its eyebrow, its icon", "tone-magenta"],
-      ["--violet", "Shopping: its eyebrow, its icon, the labels it gives", "tone-violet"],
     ],
   },
   {
@@ -184,7 +182,6 @@ const TONES: Tone[] = [
   "lemon",
   "teal",
   "magenta",
-  "violet",
   "muted",
 ];
 // every app with its colour, as the map has them (Home's order)
@@ -195,7 +192,6 @@ const APP_ORDER: AppName[] = [
   "Notes",
   "Tasks",
   "News",
-  "Shopping",
   "Research",
   "Quiz",
   "Applications",
@@ -288,7 +284,6 @@ const KETTLES: ListKind = {
   name: "Kettle",
   fields: [
     { key: "name", label: "Product", type: "text" },
-    { key: "labels", label: "Labels", type: "list" },
     { key: "price", label: "Price", type: "money", better: "lower" },
     { key: "litres", label: "Holds", type: "number", unit: "L", better: "higher" },
     { key: "boil", label: "Boils a litre", type: "number", unit: "s", better: "lower" },
@@ -309,14 +304,14 @@ const KETTLES: ListKind = {
   currency: "CAD",
 };
 const KETTLE_ROWS: KindRow[] = [
-  ["Brisk K2", ["Best overall"], 8900, 1.7, 160, 58, true],
-  ["Fen Pour", ["Best value"], 5900, 1.5, 175, 61, true],
-  ["Orla Tall", [], 12900, 1.8, 150, 64, true],
-  ["Nimbo Mini", ["Best cheap"], 3900, 1, 190, 66, false],
-  ["Tidal Glass", [], 7400, 1.7, 168, null, false],
-].map(([name, labels, price, litres, boil, noise, dial], i) => ({
+  ["Brisk K2", 8900, 1.7, 160, 58, true],
+  ["Fen Pour", 5900, 1.5, 175, 61, true],
+  ["Orla Tall", 12900, 1.8, 150, 64, true],
+  ["Nimbo Mini", 3900, 1, 190, 66, false],
+  ["Tidal Glass", 7400, 1.7, 168, null, false],
+].map(([name, price, litres, boil, noise, dial], i) => ({
   id: `k${i}`,
-  values: { name, labels, price, litres, boil, noise, dial } as KindRow["values"],
+  values: { name, price, litres, boil, noise, dial } as KindRow["values"],
   unsure: name === "Orla Tall" ? ["boil"] : [],
 }));
 
@@ -331,20 +326,7 @@ function KindDemo() {
         label="Made-up kettles"
         first={{
           label: "Kettle",
-          cell: (r) => (
-            <span className="grid gap-1">
-              <span className="font-medium text-strong">{String(r.values.name)}</span>
-              {(r.values.labels as string[]).length > 0 && (
-                <span className="flex flex-wrap gap-1">
-                  {(r.values.labels as string[]).map((l) => (
-                    <span key={l} className={cx("chip chip-caps tone-violet", l === "Best overall" && "chip-fill")}>
-                      {l}
-                    </span>
-                  ))}
-                </span>
-              )}
-            </span>
-          ),
+          cell: (r) => <span className="font-medium text-strong">{String(r.values.name)}</span>,
         }}
         columns={[
           { field: "price" },
@@ -353,25 +335,12 @@ function KindDemo() {
           { field: "noise", wide: true },
           { field: "dial", wide: true },
         ]}
-        meta={(r) =>
-          (r.values.labels as string[]).map((l) => (
-            <span key={l} className={cx("chip chip-caps tone-violet", l === "Best overall" && "chip-fill")}>
-              {l}
-            </span>
-          ))
-        }
         figure={(r) => <span className="money">{formatMoney(Number(r.values.price))}</span>}
         detail={() => <p className="m-0 text-small text-muted">A made-up kettle: the page's own words fold here.</p>}
       />
     </div>
   );
 }
-
-// PriceLine's made-up readings: a day each, $599 for three weeks, then $499, then $449 for the last six days
-const PRICE_POINTS = Array.from({ length: 40 }, (_, i) => ({
-  at: new Date(Date.now() - (39 - i) * 86_400_000).toISOString(),
-  value: i < 21 ? 59900 : i < 34 ? 49900 : 44900,
-}));
 
 function Part({ title, when, wide, children }: { title: string; when: string; wide?: boolean; children: ReactNode }) {
   return (
@@ -795,39 +764,6 @@ export function Design() {
             <span className="flex items-center gap-1.5 text-small text-muted">
               <span className="dot tone-green pulse" /> a working dot
             </span>
-          </div>
-          {/* Shopping's: the labels it gives, one meaning so one colour (best overall filled), thin evidence a warning;
-              a price's pill and its verdict's chip from one map, on the money scale */}
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="chip chip-caps chip-fill tone-violet">Best overall</span>
-            <span className="chip chip-caps tone-violet">Premium</span>
-            <span className="chip chip-caps tone-violet">Best value</span>
-            <span className="chip chip-caps tone-violet">Best cheap</span>
-            <span className="chip chip-caps tone-orange">Thin evidence</span>
-          </div>
-          {/* Shopping's sources by tier: green measured, grey not measured (a hands-on test, an editors' pick), orange a
-              signal only */}
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="chip chip-caps tone-green">Tier A</span>
-            <span className="chip chip-caps tone-muted">Tier B</span>
-            <span className="chip chip-caps tone-muted">Editors</span>
-            <span className="chip chip-caps tone-orange">Tier C</span>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {(
-              [
-                ["great", "New low", "$449"],
-                ["good", "Good price", "$479"],
-                ["fair", "Typical", "$519"],
-                ["poor", "High", "$589"],
-                ["muted", "Not enough history", "$529"],
-              ] as const
-            ).map(([tone, word, price]) => (
-              <span key={word} className="inline-flex items-center gap-1.5">
-                <span className={`money tone-${tone}`}>{price}</span>
-                <span className={`chip tone-${tone}`}>{word}</span>
-              </span>
-            ))}
           </div>
         </Part>
 
@@ -1286,28 +1222,10 @@ export function Design() {
 
         <Part
           title="KindList"
-          when="One list for every kind of listing (src/shared/kinds.ts): useKind holds the picks, KindFilters draws the filter card from the kind (a row per filter with each pill's count under the others, the yes-or-no ones together after All, the sorts last), KindList the rows: cards on a phone with a slot for the page's own lines, from 64rem one table with units in the heads, the best in each number column marked, — for unknown and ? for unsure in grey. A wide column shows from 80rem; narrower, it folds into the row's open part (▶). Shopping's products and offers use it."
+          when="One list for every kind of listing (src/shared/kinds.ts): useKind holds the picks, KindFilters draws the filter card from the kind (a row per filter with each pill's count under the others, the yes-or-no ones together after All, the sorts last), KindList the rows: cards on a phone with a slot for the page's own lines, from 64rem one table with units in the heads, the best in each number column marked, — for unknown and ? for unsure in grey. A wide column shows from 80rem; narrower, it folds into the row's open part (▶)."
           wide
         >
           <KindDemo />
-        </Part>
-
-        <Part
-          title="PriceLine"
-          when="A price over time, small: one stepped line, its last point a dot in the verdict's tone with its value, the regular price dashed and my target solid, each named where it sits. Hover, a touch or the arrow keys walk the readings with a hairline and a tip; the page lists the readings too, so the tip never gates a value. One series, no legend: the heading names it."
-        >
-          <div className="grid gap-1">
-            <span className="eyebrow">The lowest price read · 40 days</span>
-            <PriceLine
-              label="The lowest price read, over 40 days"
-              points={PRICE_POINTS}
-              regular={59900}
-              target={42000}
-              tone="good"
-              format={(c) => formatMoney(c)}
-              until={new Date().toISOString()}
-            />
-          </div>
         </Part>
 
         <Part

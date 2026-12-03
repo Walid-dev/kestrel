@@ -1,7 +1,7 @@
-// Research's page gathering, for every app that reads the web (Research, Shopping): the queries searched one after
+// Research's page gathering, for every app that reads the web: the queries searched one after
 // another, their hits merged (each link once, a few from each search, in the order found), then a few more pages than
 // needed opened at once, and the first that read well kept, in the order tried. Each app says how it searches, how it
-// reads a page (the door's reader for Research; kestrel's own fetch first for Shopping) and which hits to try.
+// reads a page (the door's reader for Research) and which hits to try.
 import type { Hit } from "../ai/web.ts";
 
 // a page kept: its number among the hits (as the report cites it), its title, link and words

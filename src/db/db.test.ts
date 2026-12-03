@@ -92,25 +92,15 @@ test("snapshot writes a copy that opens on its own", () => {
   db.close();
 });
 
-test("Shopping wide (033) applies on the real migrations: a product's band, the offers' rating, the brand sites", () => {
+test("Shopping removed (034): the real migrations leave none of its tables", () => {
   const { file } = fresh();
   const db = openDb(file);
   migrate(db, file);
-  const cols = (t: string) => (db.prepare(`PRAGMA table_info(${t})`).all() as { name: string }[]).map((c) => c.name);
-  assert.ok(["band", "band_by"].every((c) => cols("products").includes(c)));
-  assert.ok(["rating", "ratings", "material"].every((c) => cols("offers").includes(c)));
-  assert.deepEqual(cols("brand_sites"), ["region", "brand", "name", "entity", "domains", "store", "local", "checked"]);
-  // a product kept before has no band; a band is one of three, placed by one of two prices
-  db.prepare("INSERT INTO wants (id, words, state, created, updated) VALUES ('w', 'made-up', 'done', 't', 't')").run();
-  db.prepare(
-    "INSERT INTO products (id, want, key, name, found, updated) VALUES ('p', 'w', 'k', 'made-up', 't', 't')",
-  ).run();
-  assert.deepEqual(
-    { ...(db.prepare("SELECT band, band_by FROM products").get() as object) },
-    { band: "", band_by: "" },
+  const tables = (db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as { name: string }[]).map(
+    (t) => t.name,
   );
-  db.prepare("UPDATE products SET band = 'premium', band_by = 'list'").run();
-  assert.throws(() => db.prepare("UPDATE products SET band = 'cheap'").run());
-  assert.throws(() => db.prepare("UPDATE products SET band_by = 'usd'").run());
+  for (const gone of ["price_readings", "offers", "products", "wants", "shop_deleted", "brand_sites"])
+    assert.ok(!tables.includes(gone), `${gone} is still there`);
+  assert.ok(tables.includes("model_settings") && tables.includes("ask_messages") && tables.includes("activity"));
   db.close();
 });

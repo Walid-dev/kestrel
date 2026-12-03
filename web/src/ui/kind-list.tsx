@@ -6,8 +6,7 @@
 // 64rem one table in a card (.data-table): the first column the page's (a name and what goes under it), then the
 // columns it names, units in the heads, the best value in each number column marked, "—" for an unknown and "?" for an
 // unsure value, both grey. A column marked wide shows from 80rem only; under that width it folds, with the page's own
-// detail, into the row's open part (the ▶ at the row's end). Shopping's products and offers use it, the homes hunt
-// next.
+// detail, into the row's open part (the ▶ at the row's end). The homes hunt plan builds on it.
 import { Fragment, type ReactNode, useState } from "react";
 import {
   type Field,

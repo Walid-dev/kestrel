@@ -12,7 +12,7 @@ export type Hit = { title: string; url: string; snippet: string };
 // Ads and tracking redirects. DuckDuckGo shows Bing's paid placements among its results, each a bing.com/aclick address
 // that redirects to the advertiser (7 of a robot vacuum's 9 sources in the first live run were these). Affiliate
 // networks' click addresses work the same way. A hit there is someone paying to be found, never a page that tests or
-// reviews, so every search drops it, for every app (News, Research, Ask and Shopping share this search).
+// reviews, so every search drops it, for every app (News, Research and Ask share this search).
 const AD_HOSTS =
   /(^|\.)(googleadservices\.com|doubleclick\.net|googlesyndication\.com|amazon-adsystem\.com|dartsearch\.net|awin1\.com|anrdoezrs\.net|dpbolvw\.net|jdoqocy\.com|kqzyfj\.com|tkqlhce\.com|linksynergy\.com|shareasale\.com|skimresources\.com|viglink\.com|prf\.hn|pjtra\.com|pjatr\.com|avantlink\.com|sjv\.io|pxf\.io|tradedoubler\.com|atdmt\.com)$/i;
 // an engine's own click and ad addresses: the host and the path together (bing.com's other pages are not ads)
@@ -204,7 +204,7 @@ export const hitsText = (hits: Hit[]) =>
   hits.map((h, i) => `[${i + 1}] ${h.title} — ${h.url}\n${h.snippet.slice(0, 300)}`).join("\n");
 
 // ── Pages kestrel reads itself ───────────────────────────────────────────────────────────────────────────────────
-// News reads its feeds, and Shopping its store and review pages, through one public fetch: the public-web guard on the
+// News reads its feeds through one public fetch: the public-web guard on the
 // address and on every hop of the GET, an honest user agent (a site that turns imitated browsers away answers a plain
 // reader, and kestrel never imitates one), a time limit for the whole read and a size cap. The door's reader stays the
 // fallback when kestrel can't read a page itself.

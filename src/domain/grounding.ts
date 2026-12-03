@@ -1,5 +1,4 @@
-// Grounding: every number a sentence writes must be in its sources. News checks its stories with it, and Shopping its
-// reasons (after taking the products' names and codes out of the sentence, so "Fen 300" is a name, not a claim).
+// Grounding: every number a sentence writes must be in its sources. News checks its stories with it.
 
 // the numbers that carry a claim: one with a decimal, a currency, a percent or a size, or of two digits or more (a
 // lone digit is too common to check). Thousands' commas go, so 1,886 and 1886 are one number. Each keeps its unit
