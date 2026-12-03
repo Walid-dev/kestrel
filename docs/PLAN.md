@@ -197,6 +197,13 @@ Each gets its own step-by-step plan, reviewed, before it starts.
   missed the shops that sell an exact product. The list engine it built stays for the homes hunt; the rest stays on
   the branch `shopping` (10d8e9f), with v1.4 on top: built by another model, never merged. The decision: [docs/decisions.md](decisions.md), 2026-12-03.
 
+### v1.5 · Prices (proposed 2026-12-03, waiting for my GO)
+
+- One search for what I want to buy, in my words: kestrel searches the web, reads the shops it finds, and the model
+  compares in rounds (search, read, decide what to check next), then writes the offers with their links and prices,
+  and its notes: the best price, the best value, a step up, the alternatives worth a look. Ask on the result. The
+  plan: [docs/tasks/v1.5-prices.md](tasks/v1.5-prices.md).
+
 ## The structure
 
 How the one process is organised and who talks to whom: the diagram in
