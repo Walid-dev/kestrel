@@ -5,6 +5,17 @@ technical; the plan and the runbook carry the detail.
 
 ## Decided
 
+- **2026-12-04 · Prices keeps my version words.** A real run priced another version of the product I named: the model
+  wrote a version word of mine as a close one, then sorted that version's offers as the product. The understand prompt
+  keeps each of my words as I wrote it, never a short form, a translation or a look-alike. The sort step reads my
+  words: an offer is the product only when its name has each of my words that names the version, and another version
+  word makes it a variant (PRICES_VERSION 3). A made-up case sets the trap (a Parfum against a cheaper Eau de Parfum
+  and EDP): 0 of 2 live runs before, 6 of 6 after with the kettle cases
+  ([docs/eval/2026-12-04-prices.md](eval/2026-12-04-prices.md)). The same run missed the country's discount shops. As
+  kestrel searches (US region), even 10 results bring only the brand and the big chains, and the model doesn't know
+  the shops (asked, it named chains and shops that don't exist); a `site:` search finds a shop's pages at once. How
+  Prices reaches them is open.
+
 - **2026-12-03 · Prices after its first live eval: a note lists the offers it compares; 10 results a search, read in
   turn.** The first live eval ([docs/eval/2026-12-03-prices.md](eval/2026-12-03-prices.md)) lost true notes to the
   number check: they compared an offer with one they didn't list. A difference still holds only between offers a note

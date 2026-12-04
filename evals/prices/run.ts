@@ -3,7 +3,8 @@
 // the code's checks and the scorer (score.ts). Without --live, inside the check: a stand-in model answers with each
 // case's good answers, so the pipe itself is checked. --live asks the real door on purpose (--url or KESTREL_MODEL_URL
 // for another; the careful model unless --model fast or both), --runs N times, for the record (docs/eval/); never from
-// the check. The web is never asked: the search and the shops are made up.
+// the check. --case <words> runs only the cases whose name has them. The web is never asked: the search and the shops
+// are made up.
 import { readFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import type { ModelSettings } from "../../src/ai/client.ts";
@@ -14,7 +15,6 @@ import { comparePrices } from "../../src/domain/prices/compare.ts";
 import { liveModels } from "../../src/platform/config.ts";
 import { type Case, type Shop, score } from "./score.ts";
 
-const { cases } = JSON.parse(readFileSync(new URL("./cases.json", import.meta.url), "utf8")) as { cases: Case[] };
 const { values } = parseArgs({
   options: {
     live: { type: "boolean", default: false },
@@ -22,8 +22,12 @@ const { values } = parseArgs({
     model: { type: "string", default: "careful" },
     runs: { type: "string", default: "1" },
     md: { type: "boolean", default: false },
+    case: { type: "string" },
   },
 });
+const all = (JSON.parse(readFileSync(new URL("./cases.json", import.meta.url), "utf8")) as { cases: Case[] }).cases;
+const cases = all.filter((c) => !values.case || c.name.includes(values.case));
+if (!cases.length) throw new Error(`no case's name has "${values.case}": see evals/prices/cases.json`);
 
 // a case's shops as pages on a made-up internet
 function pagesOf(shops: Shop[], currency: string): Record<string, { body: string }> {

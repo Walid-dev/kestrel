@@ -5,7 +5,7 @@
 import { formatMoney } from "../../shared/kinds.ts";
 import { offPercent, type PriceOffer, type Where } from "../../shared/prices.ts";
 
-export const PRICES_VERSION = 2;
+export const PRICES_VERSION = 3;
 export const SYSTEM = "You help one person buy something well. Reply with ONE JSON OBJECT only, no prose around it.";
 
 // what the run understood I want, as every later prompt reads it
@@ -17,14 +17,17 @@ export function understandPrompt(words: string, where: Where): string {
     `Where I buy: ${where.country}, prices in ${where.currency}.`,
     "",
     "1. Say what I want. When my words name one product, write it as exactly as they allow: the brand, the name, and",
-    "the variant that changes the price (a size, a capacity, a version), leaving out what they don't say. When my words",
-    'describe a need instead ("a quiet kettle under 90"), leave the product empty and write the need.',
+    "the variant that changes the price (a size, a capacity, a version), leaving out what they don't say. Keep each of",
+    "my words as I wrote it, never a short form, a translation or a word that looks close: Parfum is not Eau de Parfum",
+    'or EDP, Pro is not Pro Max. When my words describe a need instead ("a quiet kettle under 90"), leave the product',
+    "empty and write the need.",
     "2. Say what I care about besides the price, from my words only: a size, a budget, a question I asked. Empty when",
     "they say nothing more.",
     '3. Say whether to look at alternatives: yes when I ask for them or ask "is there better", or when my words are a',
     "need.",
     `4. Write the first web searches, 2 to 4, the way a person types into a search engine to find shops in ${where.country}`,
-    `that sell it: the brand, name and variant, each search with "${where.country}" (and "price" or "buy" where it helps).`,
+    `that sell it: the brand, name and variant in my words, each search with "${where.country}" (and "price" or "buy"`,
+    "where it helps).",
     "When alternatives are wanted, add one search for them. Short, and nothing about me.",
     'Answer: {"product": "<brand, name and variant, or empty>", "need": "<the need, or empty>", "cares": "<or empty>",',
     '"alternatives": true, "searches": ["<search>"]}',
@@ -56,6 +59,7 @@ const wanted = (want: Want) =>
 
 export function sortPrompt(input: {
   want: Want;
+  words: string;
   where: Where;
   round: number;
   rounds: number;
@@ -68,6 +72,7 @@ export function sortPrompt(input: {
   const { want, where } = input;
   return [
     wanted(want),
+    `My words: ${input.words}`,
     `Where I buy: ${where.country}, prices in ${where.currency}.`,
     `This is round ${input.round} of at most ${input.rounds}. Searched so far: ${input.searched.map((s) => `"${s}"`).join("; ")}.`,
     "",
@@ -85,8 +90,10 @@ export function sortPrompt(input: {
     '1. Sort each new offer: "product" when it is what I want (the same brand and name, and the variant when I named',
     'one), "variant" when it is that product in another size or version, "alternative" when it is another product',
     'that does the same job, "other" when it is something else (an accessory, a set, another kind of product). A tester,',
-    "a refill or a used one is a variant, said in why. For a variant or an alternative, why says what it is in a few",
-    'words ("the 50 ml", "a quieter kettle").',
+    "a refill or a used one is a variant, said in why. My words decide what the product is: an offer is the product",
+    "only when its name has each word of mine that names the version, as I wrote it. Another version word makes it a",
+    "variant: Eau de Parfum or EDP for Parfum, Elixir, Intense, Pro Max for Pro. For a variant or an alternative, why",
+    'says what it is in a few words ("the 50 ml", "the Eau de Parfum", "a quieter kettle").',
     "2. Say what is still missing to answer me well, as up to 3 new searches: the variant I asked for when no shop",
     `showed it, shops that haven't come up, an alternative worth comparing; each search with "${where.country}". None`,
     "when what was found answers me well or more searching won't help.",

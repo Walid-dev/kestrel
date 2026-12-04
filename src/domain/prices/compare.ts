@@ -183,6 +183,7 @@ export async function comparePrices(words: string, where: Where, deps: CompareDe
         system: SYSTEM,
         prompt: sortPrompt({
           want,
+          words,
           where,
           round,
           rounds: ROUNDS,

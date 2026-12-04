@@ -191,7 +191,7 @@ test("a run: rounds of searching, reading and sorting, the offers from the pages
     const calls = (db.prepare("SELECT purpose FROM model_calls ORDER BY rowid").all() as { purpose: string }[]).map(
       (c) => c.purpose,
     );
-    assert.deepEqual(calls, ["prices-understand:v2", "prices-sort:v2", "prices-sort:v2", "prices-notes:v2"]);
+    assert.deepEqual(calls, ["prices-understand:v3", "prices-sort:v3", "prices-sort:v3", "prices-notes:v3"]);
 
     // the list's line and where the next run starts
     const [item] = listPrices(db);
