@@ -277,12 +277,10 @@ test("a PDF's text keeps its lines, and a line starting with •, ◦, ▪ or �
   );
 });
 
-test("a PDF's line that only goes on with the sentence above joins it; a name, a role, a contact line keep theirs", () => {
-  const mail = ["sam", "example.org"].join("@"); // built here: the guard refuses an address written whole
+test("a PDF's line that only goes on with the sentence above joins it: after a small word, a comma, a hyphen or an open bracket, or starting in lower case", () => {
   const cv = [
     "Sam Placeholder",
     "Senior Orchard Engineer · Porto",
-    `${mail} · example.org/sam`,
     "SUMMARY",
     "Engineer with ten years of building irrigation for mid-",
     "size growers, mostly on hillside plots where water is scarce and the season is short, and I lead the",
@@ -300,16 +298,13 @@ test("a PDF's line that only goes on with the sentence above joins it; a name, a
   holds(cv, bs);
   const text = (b: Block | Item) =>
     plain(("blocks" in b ? (b.blocks[0] as Extract<Block, { k: "para" }>) : (b as Extract<Block, { k: "para" }>)).runs);
-  // the head keeps its three lines (two breaks), the summary reads as one paragraph, "mid-" and "size" as "mid-size"
-  assert.equal(
-    shape([bs[0]])[0],
-    `p "Sam Placeholder" ⏎ "Senior Orchard Engineer · Porto" ⏎ "${mail} · example.org/sam"`,
-  );
+  // the head keeps its two lines, the summary reads as one paragraph, "mid-" and "size" as "mid-size"
+  assert.equal(shape([bs[0]])[0], 'p "Sam Placeholder" ⏎ "Senior Orchard Engineer · Porto"');
   assert.equal(
     text(bs[2]).replace(/\s+/g, " "),
     "Engineer with ten years of building irrigation for mid-size growers, mostly on hillside plots where water is scarce and the season is short, and I lead the Field team. I write the tools they use.",
   );
-  // each bullet's sentence comes back whole; a short item and the next role line stay apart
+  // each bullet's sentence comes back whole; a short item and the next line, a capital at its start, stay apart
   const list = bs[5] as Extract<Block, { k: "list" }>;
   assert.deepEqual(
     list.items.map((it) => text(it).replace(/\s+/g, " ")),
@@ -324,7 +319,7 @@ test("a PDF's line that only goes on with the sentence above joins it; a name, a
   assert.ok(!JSON.stringify(list.items[0].blocks).includes('"br"'));
 });
 
-test("a long line with no full stop never swallows the next: a role line, the languages, iOS keep their lines", () => {
+test("a long line with no full stop never swallows the next, and a word in mixed case starts a line of its own", () => {
   const cv = [
     "Ada Example",
     "Data Engineer",
@@ -332,12 +327,10 @@ test("a long line with no full stop never swallows the next: a role line, the la
     "Senior Data Engineer, Some Corp — 2020 to now",
     "• Cut the warehouse bill by a third by moving cold tables to cheaper storage and pruning old partitions",
     "Data Engineer, Other Corp — 2016 to 2020",
-    "• Moved the reports to a shared toolkit,",
-    "Lead | Remote | Jan 2015 – Present",
     "• Built the reading app for",
-    "iOS and Android",
+    "eHive and the web",
     "• Kept the app at 4.8 stars",
-    "iOS builds shipped every week",
+    "eHive builds shipped every week",
     "SKILLS",
     "Python, SQL, Airflow, dbt, Spark, Kafka, Terraform, Docker, Kubernetes, Looker, Snowflake, BigQuery",
     "French (native), English (fluent), Spanish (working)",
@@ -355,10 +348,8 @@ test("a long line with no full stop never swallows the next: a role line, the la
     "Senior Data Engineer, Some Corp — 2020 to now",
     "ul Cut the warehouse bill by a third by moving cold tables to cheaper storage and pruning old partitions",
     "Data Engineer, Other Corp — 2016 to 2020",
-    "ul Moved the reports to a shared toolkit,",
-    "Lead | Remote | Jan 2015 – Present",
-    "ul Built the reading app for iOS and Android / Kept the app at 4.8 stars",
-    "iOS builds shipped every week",
+    "ul Built the reading app for eHive and the web / Kept the app at 4.8 stars",
+    "eHive builds shipped every week",
     "SKILLS",
     "Python, SQL, Airflow, dbt, Spark, Kafka, Terraform, Docker, Kubernetes, Looker, Snowflake, BigQuery ⏎ French (native), English (fluent), Spanish (working)",
   ]);

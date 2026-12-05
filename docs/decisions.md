@@ -5,6 +5,13 @@ technical; the plan and the runbook carry the detail.
 
 ## Decided
 
+- **2026-12-05 · Notes' PDF reading drops the CV's guards.** A PDF's lines join when one only goes on with the
+  sentence above (a small word, a comma, a hyphen or an open bracket at its end, a word in lower case at the next
+  one's start), and a bullet makes a list item, in every document. The guards tuned to one CV went, in the reader and
+  in the import's reflow: a line starting with an address and a role's date line kept their own lines, which also
+  split any other document's sentence that wraps onto an address. Made-up names replace real products in comments
+  and tests.
+
 - **2026-12-05 · The evals leave the check.** The check is lint, types, tests, the boundaries and the design check.
   An eval runs live only (`--live`), when its model or prompt changes; without the flag a runner says so and stops.
   The stand-in runs went, with the hand-written good, bad and guard answers and the scorer tests built on them: they

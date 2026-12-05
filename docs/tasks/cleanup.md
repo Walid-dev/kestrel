@@ -127,7 +127,7 @@ Each step is one commit: the check passes, I give the GO, then it deploys.
    went. The pairs that looked alike test different layers or moments, so they stay. Practice's two tests and the
    Learn import's go with their code. File by file: a test that replays one incident goes; a test of a behaviour stays, under that
    behaviour's name; two that check the same thing become one. The commit gives the counts before and after.
-4. **Rules tuned to one case.** Notes' PDF reading keeps its bullets and wrapped lines and drops the CV's guards.
+4. **Rules tuned to one case. Done 2026-12-05.** Notes' PDF reading keeps its bullets and wrapped lines and drops the CV's guards.
    The real product in the comment becomes a made-up one.
 5. **Leftovers.** The done imports and the converter go (git history keeps them). The v0.1 runbook, its review
    rounds and the homes plan move to `docs/archive/`. Every status line says what is true.

@@ -98,7 +98,7 @@ type Head = { hunt: string; category: string; min?: number; max?: number; maxAge
 // lowercased (the old modes.ts huntKey). A search with no hunt: line is grouped there by its words (title_like, term),
 // which a head here doesn't keep, so its deals carry no key
 const oldHuntKey = (hunt: string) => (hunt ? `hunt:${hunt.toLowerCase()}` : "");
-// an old spec's head: `hunt: Office chair`, `category: Aeron`, its price limits and how old an ad may be
+// an old spec's head: `hunt: Desk lamp`, `category: Brisk`, its price limits and how old an ad may be
 function specHeads(dir: string | undefined): Map<string, Head> {
   const out = new Map<string, Head>();
   if (!dir || !existsSync(dir)) return out;

@@ -55,15 +55,13 @@ export function pdfText(raw: string): string {
 }
 
 // a PDF breaks its sentences where its lines end: a line runs on into the next when that one starts in lower case,
-// or when it left a bracket open ("(React, React Native" / "Web), …"); a heading, a bullet, a new sentence and a
-// line that starts with a web address ("example.org/me") stay
+// or when it left a bracket open ("(Wax, Comb" / "Honey) daily"); a heading, a bullet and a new sentence stay
 export function reflow(text: string): string {
   const out: string[] = [];
   for (const line of text.split("\n")) {
     const prev = out.at(-1);
     const open = prev !== undefined && (prev.match(/\(/g)?.length ?? 0) > (prev.match(/\)/g)?.length ?? 0);
-    const address = /^[a-z0-9-]+(?:\.[a-z0-9-]+)+\//i.test(line);
-    if (prev && line && (/^[a-z]/.test(line) || open) && !/^[-•*]\s/.test(line) && !address)
+    if (prev && line && (/^[a-z]/.test(line) || open) && !/^[-•*]\s/.test(line))
       out[out.length - 1] = `${prev} ${line}`;
     else out.push(line);
   }

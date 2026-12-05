@@ -549,8 +549,8 @@ function table(src: string, lines: Ln[], i: number, out: Block[]): number {
 const LINE_BULLET = /^[ \t]*(?:([•◦▪‣●○■–·►▸➢➤✓✔\uf0b7\uf0a7\uf076\uf0d8\uf0fc])[ \t]*(?=\S)|([-*])[ \t]+(?=\S))/;
 const SECOND = new Set(["◦", "○", "–"]);
 
-// a section's title in a PDF's text, as a CV prints it: a short line in capitals ("EXPERIENCE", "SKILLS & TOOLS"),
-// never a sentence or a list
+// a section's title in a PDF's text: a short line in capitals ("SUMMARY", "TERMS & PRICES"), never a sentence or a
+// list
 function capsTitle(line: string): boolean {
   const t = line.trim();
   const letters = t.match(/\p{L}/gu) ?? [];
@@ -566,22 +566,13 @@ function capsTitle(line: string): boolean {
 
 // the small words a wrapped line may end on mid-sentence ("…and wrote the" / "Field handbook…")
 const JOINER = /(?:^|\s)(?:and|or|of|the|a|an|to|with|for|in|on|at|by|from|as|that|which|into|via|across|including)$/;
-// a line that starts with an address of its own: a web address ("example.org/me", "https://…") or an email
-const OWN_ADDRESS = /^(?:[a-z0-9-]+(?:\.[a-z0-9-]+)+\/|https?:|www\.|[^\s@]+@[^\s@]+\.\w)/i;
 
-// a role's line: a date range ("2016 to 2020", "Jan 2020 – Present") or fields split by " | "
-const ROLE =
-  /(?:19|20)\d\d\s*(?:[-–—]|to)\s*(?:(?:\p{L}{3,9}\.?\s*)?(?:19|20)\d\d|present|now|today|current)\b|\s\|\s/iu;
-
-// does this line only go on with the sentence of the line above? Yes when it starts with a word in lower case ("iOS"
-// and "eBay" start a line of their own), or when the line above left a bracket open or ends on a comma, a hyphen or a
-// small word (and, of, the…). A line above that merely runs long proves nothing: a CV's bullets often end with no full
-// stop. Never for a heading, a bullet, an address, a role's line or a line under a heading: a name, a role and a
-// contact line keep their own lines.
+// does this line only go on with the sentence of the line above? Yes when it starts with a word in lower case (a word
+// in mixed case, as many names are, starts a line of its own), or when the line above left a bracket open or ends on
+// a comma, a hyphen or a small word (and, of, the…). A line above that merely runs long proves nothing: bullets often
+// end with no full stop. Never for a heading, a bullet or the line under a heading.
 function continues(above: string, line: string): boolean {
-  if (!above || !line || LINE_BULLET.test(line) || capsTitle(line) || capsTitle(above) || OWN_ADDRESS.test(line))
-    return false;
-  if (ROLE.test(line)) return false;
+  if (!above || !line || LINE_BULLET.test(line) || capsTitle(line) || capsTitle(above)) return false;
   const open = (above.match(/\(/g)?.length ?? 0) > (above.match(/\)/g)?.length ?? 0);
   return /^\p{Ll}+(?![\p{L}\d])/u.test(line) || open || /(?:[,&+]|\p{L}-)$/u.test(above) || JOINER.test(above);
 }
