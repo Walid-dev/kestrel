@@ -5,6 +5,13 @@ technical; the plan and the runbook carry the detail.
 
 ## Decided
 
+- **2026-12-05 · How kestrel is built from now on.** AGENTS.md's runbook steps and gates gave way to seven rules:
+  the cause first; no real case in code or prompts; a test guards a behaviour I'd notice; evals measure, live; an app
+  that misses its goal is removed to its branch; finish before adding; the decision log keeps decisions. A step still
+  waits for my GO, and a second model reviews a new app. `docs/process.md`, the first build's loop, moved to the
+  archive. The half-moved apps (Searches, Applications, Writing, part of Live) stay as they are for now; they move
+  into kestrel one at a time, each with a short plan, before any new app.
+
 - **2026-12-05 · The cleanup's leftovers.** Learn's import and the old search specs' converter went: both ran, and
   git history keeps them. The tasks import stays until its final run, the search import until the search cutover.
   The first build's runbook, its review rounds and the homes plan (never built) moved to `docs/archive/`, kept for the

@@ -7,31 +7,38 @@ the record, is `docs/archive/kestrel-execution-plan.html`.
 
 ## How we work
 
-- One step at a time, from the runbook. A step is one commit: its files, a check that can fail, and its message.
-  Each step's commit also updates the runbook: its status line, the Now box and the counters.
-- Before the commit, explain the step in plain words, under these headings:
-  1. **What it is for:** the part of kestrel this step builds, and what it lets me do.
-  2. **What I did:** what changed, and what would go wrong without it.
-  3. **How it works:** the files, functions and commands.
-  4. **The tools, and why:** each library or tool, what it is in one plain sentence, and what it did here.
-  5. **Problems, and how they were solved** ("None" if none).
-  6. **The check:** its last lines.
-  7. **Unsure about** ("Nothing" if nothing).
+- Work starts from a plan I approved: a short plan for anything new, with its steps. Each step is one commit, with a
+  check that can fail.
+- Before the commit, say in plain words what the step is for, what changed, and the check's last lines. Write it for
+  someone who has never programmed, and explain each technical word the first time it appears.
+- Then wait for my GO. On GO: commit, push, then deploy. Never commit or push without it, and never use
+  `--no-verify`. One GO can cover several steps, each in its own commit.
+- A second model reviews a new app's plan, and the app before it merges.
+- Anything the plan didn't foresee: stop and ask. A decision goes to `docs/decisions.md`.
+- Push main and the branches that keep a removed app (`shopping`, `prices`, `practice`): the `old/*` branches never
+  leave this computer.
 
-  Write the first two for someone who has never programmed. Keep them short, and explain each technical word the
-  first time it appears, with an everyday comparison.
-- Then wait for my GO. On GO: commit, then push. Never commit or push without it, and never use `--no-verify`. One GO
-  can cover a batch of review fixes, each in its own commit.
-- Anything the plan didn't foresee: stop and ask. Then note it under "Plan changes" in `docs/process.md`, and add it
-  to `docs/decisions.md` if it is a decision.
-- Gate 1 is committed on main. Each build gate has a branch, `gate-<N>-<name>`, merged into main with a merge commit
-  on the gate's GO. Push main and the gate branches only: the `old/*` branches never leave this computer.
+## How we build
+
+1. **The cause first.** Before a fix, name its cause: the data, the search, the model's skill or the code. When the
+   cause is the model's skill or missing data, a rule won't fix it: change the design, or remove the feature.
+2. **No real case in code or prompts.** No product, shop, document or person as an example. A rule is about a kind
+   of thing, worded for every case.
+3. **A test guards a behaviour I would notice,** and is named for that behaviour. A fix adds a test only when it
+   protects such a behaviour, never one that replays an incident.
+4. **Evals measure; they don't chase.** Each AI feature gets a few varied cases, chosen before it is built, run live
+   when its model or prompt changes. A failure in real use never becomes a case built like it.
+5. **An app that misses its goal is removed** to its own branch, with a README, not patched. Its data stays.
+6. **Finish before adding.** No new app while another is half moved.
+7. **The decision log keeps decisions:** what was decided and why, in a few lines. A rule's wording lives in the
+   code.
 
 ## Commands
 
 - `node --run check`: lint, types, tests, the boundaries and the design check. An eval runs live only, on its own:
   `node evals/<name>/run.ts --live`. `node --run dev`: its own port, 8791, and a folder of made-up data.
-- From step 6: `node --run build`. From step 7: `node --run deploy`.
+- `node --run build`, and `node --run deploy` (committed code only: it builds, installs the service and waits for
+  health).
 
 ## Commit messages
 
@@ -56,8 +63,7 @@ repo, plan, platform, guard, db, web, ops, notes, ai, eval, review.
 - A model call never throws. It returns a result or a failure with its reason, and records the model, the prompt
   version, the time and the token counts, never the words. Tests use a stand-in model.
 - Dependencies are passed in (the database, the model client, the clock), so tests need no mocking tricks.
-- Tests use an in-memory database built from the real migrations, and made-up data only. Few tests: each one checks a
-  behaviour I would notice if it broke.
+- Tests use an in-memory database built from the real migrations, and made-up data only.
 - An applied migration is never edited: a fix is a new numbered migration.
 - A new package only with my yes, and with what it costs (packages, MB).
 - Comments say why, in plain words.

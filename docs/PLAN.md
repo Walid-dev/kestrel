@@ -47,6 +47,16 @@ Only me, on my computer and my phone, over my private network (Tailscale: a netw
 Technical detail: one package and one Node process. Node runs the TypeScript directly, so the server has no build
 step; Vite builds the phone app. Node's own SQLite database, test runner, fetch and argument parser replace packages.
 
+## Where it stands (2026-12-05, after the cleanup)
+
+- **On its own:** Home, Notes, Learn with Quiz and Interview prep, News, Research, Ask on every page, Tasks (the one
+  list, the agents' too), Models and Cost, and Chat (my chat app's page inside kestrel).
+- **Half moved:** Searches, Applications, Writing and part of Live show kestrel's screens while the old setup still
+  does their work ([docs/retirement.md](retirement.md)). They move into kestrel one at a time, each with a short plan,
+  before any new app.
+- **Removed, each on its own branch:** Shopping (`shopping`), Prices (`prices`), Practice (`practice`).
+- **How it is built:** the rules in AGENTS.md, set by the cleanup ([docs/tasks/cleanup.md](tasks/cleanup.md)).
+
 ## v0.1 · The foundation, and Notes
 
 Planned step by step in `docs/archive/kestrel-execution-plan.html`, the first build's runbook, kept for the record.
@@ -127,7 +137,7 @@ Each gets its own step-by-step plan, reviewed, before it starts.
   voice.
 - Packs of prompts and answers: one kind of content for prepared answers, lessons, demo scripts and the guides'
   check questions.
-- One reader with Listen, Follow, notes and search; Practice with spaced review; Live (the question heard, the best
+- One reader with Listen, Follow, notes and search; Practice with spaced review (removed 2026-12-05: a Quiz mark moves the review now); Live (the question heard, the best
   answer in large text).
 - Update this lesson (built 2026-11-29): kestrel looks on the web for what changed since the lesson was written and
   proposes the changes, each with the pages it read; I approve or discard them, and every earlier version stays and
@@ -235,5 +245,9 @@ How the one process is organised and who talks to whom: the diagram in
   reviewing before and after each version, one package and one process, built-in parts before dependencies, evals
   written before each AI feature, Notes first. Three independent reviews of the draft raised 74 points; all are
   applied.
+
+- **The cleanup, 2026-12-05.** A review of all of kestrel found fixes shaped like one failure, evals that tested
+  their scorer, and apps half moved. Prices and Practice went to their branches, the evals left the check, and
+  AGENTS.md's rules replaced the steps and gates: [docs/tasks/cleanup.md](tasks/cleanup.md).
 
 The first build's step-by-step runbook is `docs/archive/kestrel-execution-plan.html`.

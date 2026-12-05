@@ -1,6 +1,7 @@
 # Cleanup — the plan
 
-**Status: step 1 done 2026-12-05 (Prices removed). Questions 2 to 4 wait for my answers, steps 2 to 7 for my GO.**
+**Status: done 2026-12-05, steps 1 to 6 and every question. Step 7, the half-moved apps, comes next: one at a time,
+each with a short plan.**
 A review of all of kestrel: what it found, how we build from now on, and the steps to clean it.
 
 ## Why
@@ -97,7 +98,7 @@ The cleanup keeps all of that.
 
 ## How we build from now on
 
-These rules replace AGENTS.md's step-and-gate section.
+These rules replaced AGENTS.md's step-and-gate section on 2026-12-05.
 
 1. **The cause first.** Before a fix, name its cause: the data, the search, the model's skill or the code. When the
    cause is the model's skill or missing data, a rule won't fix it: change the design, or remove the feature.
@@ -132,9 +133,9 @@ Each step is one commit: the check passes, I give the GO, then it deploys.
 5. **Leftovers. Done 2026-12-05;** the tasks import stays until its final run, the search import until the search
    cutover. The done imports and the converter go (git history keeps them). The v0.1 runbook, its review
    rounds and the homes plan move to `docs/archive/`. Every status line says what is true.
-6. **AGENTS.md and the plan.** The rules above replace the step-and-gate section. PLAN.md says what kestrel is after
+6. **AGENTS.md and the plan. Done 2026-12-05;** `docs/process.md`, the first build's loop, moved to the archive. The rules above replace the step-and-gate section. PLAN.md says what kestrel is after
    the cleanup. The decision log stays as it is and grows by rule 7 only.
-7. **The half-moved apps,** as I answer question 2.
+7. **The half-moved apps,** after the cleanup: one at a time, each with a short plan for my GO, before any new app.
 
 ## What I decide
 
@@ -148,7 +149,7 @@ Each step is one commit: the check passes, I give the GO, then it deploys.
    - (b) the old setup keeps them, and kestrel drops its copies;
    - (c) they stay as they are during the cleanup.
 
-   My read: (c), then (a). They work today, and moving them is building, not cleaning. Right after the cleanup,
+   Decided 2026-12-05: (c), then (a). They work today, and moving them is building, not cleaning. Right after the cleanup,
    one at a time, each with a short plan, before any new app (rule 6).
 3. **Practice or Quiz.** Practice walks through the lessons due for review: a lesson's question, my answer in my
    head, the real one, then Knew it or Again, which sets when the lesson comes back (1, 1, 3, 7, 16, then 35 days).
