@@ -313,7 +313,7 @@ test("on Applications Retry is a card only for one that stopped, and my tap queu
   assert.equal(getApplication(db, stopped.id)?.state, "queued");
 });
 
-test("an answer that breaks while it is written fails, so the page takes the next question (review: stuck writing)", async (t) => {
+test("an answer that breaks while it is written fails, so the page takes the next question", async (t) => {
   const db = setup();
   const logged: string[] = [];
   t.mock.method(console, "error", (line: string) => logged.push(line));
@@ -335,14 +335,14 @@ test("an answer that breaks while it is written fails, so the page takes the nex
     const failed = conversation(db, "searches", "jobs:beekeeping")[1];
     assert.equal(failed.state, "failed");
     assert.match(failed.error, /went wrong/);
-    // and the service log says what broke, in one plain line (review)
+    // and the service log says what broke, in one plain line
     assert.deepEqual(logged, ["an Ask answer failed: no such table: listings"]);
   } finally {
     await s.close();
   }
 });
 
-test("my own words never leave unseen: on my prepared answers, my own lessons and an interview quiz a search waits for my tap, and no address goes out (review)", async () => {
+test("my own words never leave unseen: on my prepared answers, my own lessons and an interview quiz a search waits for my tap, and no address goes out", async () => {
   const db = setup();
   const answers = addPack(db, "Made-up interview", "answer-pack");
   addLesson(
@@ -615,7 +615,7 @@ test("on a page of my own a search waits for my tap with its exact words: Search
   }
 });
 
-test("a search's card shows every word it sends: characters that draw nothing never ride along (review: hidden words)", async () => {
+test("a search's card shows every word it sends: characters that draw nothing never ride along", async () => {
   const db = setup();
   const doc = addUpload(db, "hive.md", "My secret note: the hive holds ten frames.\n");
   // "my secret note" in Unicode's tag characters, which draw nothing, after a zero-width space and a bidi control
@@ -691,7 +691,7 @@ async function newsDoor(chats: Heard[], searched: string[]) {
   });
 }
 
-test("on News a search runs as the model writes it, the next question rereads what it found, and a search that finds nothing or fails is said plainly (the News bug)", async () => {
+test("on News a search runs as the model writes it, the next question rereads what it found, and a search that finds nothing or fails is said plainly", async () => {
   const db = setup();
   newsBrief(db);
   const searched: string[] = [];
@@ -743,7 +743,7 @@ test("on News a search runs as the model writes it, the next question rereads wh
   assert.equal(answers[3].text, "The web had nothing I can use.");
 });
 
-test("after its last round of looks the model is told to answer now, and one that still wants to look says so; a page that won't load is said (the News bug)", async () => {
+test("after its last round of looks the model is told to answer now, and one that still wants to look says so; a page that won't load is said", async () => {
   const db = setup();
   newsBrief(db);
   const chats: Heard[] = [];

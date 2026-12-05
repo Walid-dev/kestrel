@@ -8,7 +8,7 @@ import { test } from "node:test";
 import { migrate } from "../../db/migrate.ts";
 import { latestDeepCheck, sweepDeepChecks } from "./deep.ts";
 
-test("a restart ends a deep check left running; a finished one stays as it was (review)", () => {
+test("a restart ends a deep check left running; a finished one stays as it was", () => {
   const base = mkdtempSync(join(tmpdir(), "kestrel-deep-"));
   const db = new DatabaseSync(join(base, "t.db"));
   migrate(db, join(base, "t.db"));

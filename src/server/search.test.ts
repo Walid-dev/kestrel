@@ -220,7 +220,7 @@ test("a deal hunt the old setup runs is searched there, and reads as searching u
   assert.deepEqual([(await hunt())?.running, (await hunt())?.oldSearching], [0, false]); // its Live says it ended
 
   // the old setup's own timer round, not started here: every hunt it runs reads as searching (its lock is one for all,
-  // and its Search now would only answer busy); a hunt kestrel searches itself doesn't (review)
+  // and its Search now would only answer busy); a hunt kestrel searches itself doesn't
   now += 3000;
   liveSays(true);
   const during = await kestrel.hunts();
@@ -239,7 +239,7 @@ test("a deal hunt the old setup runs is searched there, and reads as searching u
   now += 31_000;
   assert.equal((await hunt())?.running, 0);
 
-  // a quick double press reaches the old setup once; both read as started (review)
+  // a quick double press reaches the old setup once; both read as started
   const knocks = asked.length;
   assert.deepEqual(
     (await Promise.all([kestrel.run("deals", "Made-up lamp"), kestrel.run("deals", "Made-up lamp")])).map(
@@ -309,9 +309,6 @@ test("the sheet's Delete takes a listing from the counts; its id still opens it,
     mine: { deleted?: string };
   };
   assert.equal(back.deleted, null);
-  assert.ok(
-    back.mine.deleted,
-    "Restore on the sheet is my mark, so a delete in the old setup doesn't take it (review)",
-  );
+  assert.ok(back.mine.deleted, "Restore on the sheet is my mark, so a delete in the old setup doesn't take it");
   assert.equal((await app.request("/api/search/listings/o1/restore", { method: "POST" })).status, 409);
 });

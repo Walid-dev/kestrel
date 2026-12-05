@@ -73,7 +73,7 @@ test("a voice door off this computer is refused: sound never leaves", () => {
   assert.throws(() => loadSettings(dir), /must stay on this computer/);
 });
 
-test("a model door off this computer is refused: documents never leave (R2-1)", () => {
+test("a model door off this computer is refused: documents never leave", () => {
   const dir = mkdtempSync(join(tmpdir(), "kestrel-cfg-"));
   writeFileSync(
     join(dir, "settings.json"),
@@ -87,7 +87,7 @@ test("a model door off this computer is refused: documents never leave (R2-1)", 
   assert.equal(loadSettings(dir).models.url, "http://localhost:8000/v1");
 });
 
-test("a settings error never carries the folder's path: the service log must stay clean (R2-9)", () => {
+test("a settings error never carries the folder's path: the service log must stay clean", () => {
   const dir = mkdtempSync(join(tmpdir(), "kestrel-cfg-"));
   try {
     loadSettings(dir);

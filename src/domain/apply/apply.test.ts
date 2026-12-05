@@ -34,7 +34,7 @@ test("queue, claim, report sent: the whole lawful road, and the listing follows"
     mine: string;
   };
   assert.equal(listing.status, "applied");
-  assert.ok(JSON.parse(listing.mine).status, "a stage kestrel set is my mark, so the mirror keeps it (review)");
+  assert.ok(JSON.parse(listing.mine).status, "a stage kestrel set is my mark, so the mirror keeps it");
 });
 
 test("no job gets two: an open application blocks a second queue for the same link", () => {
@@ -63,7 +63,7 @@ test("not-sent and needs-me always say why; unlawful moves are refused; Retry re
   assert.throws(() => reportApplication(db, q.id, "sent"), /cannot become/); // queued never jumps straight to sent
 });
 
-test("no job gets two, after a stop too: Retry and a picked-up chat wait while another is open (review)", () => {
+test("no job gets two, after a stop too: Retry and a picked-up chat wait while another is open", () => {
   const db = setup();
   const link = "https://example.com/again";
   const a = queueApplication(db, { link });

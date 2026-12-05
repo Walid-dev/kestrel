@@ -159,7 +159,7 @@ test("an old database without deal tables simply carries none", () => {
   assert.deepEqual(got.deals.landed, { new: 0, updated: 0, unchanged: 0 });
 });
 
-test("a link shared with another search's row is never clobbered: each hunt keeps its own (sweep)", () => {
+test("a link shared with another search's row is never clobbered: each hunt keeps its own", () => {
   const base = mkdtempSync(join(tmpdir(), "kestrel-import-scope-"));
   const file = join(base, "t.db");
   const db = new DatabaseSync(file);

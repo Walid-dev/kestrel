@@ -45,7 +45,7 @@ async function draftOn(fileBytes: Buffer) {
   const note = addNote(db, doc.id, { text: "two, not three", quote: "three parts" });
   // the stand-in can't know the real note id: answer with it
   await s.close();
-  const label = realpathSync(file); // documents go to the model under their full path (R2-3)
+  const label = realpathSync(file); // documents go to the model under their full path
   const s2 = await startStandIn(() => ({
     content: JSON.stringify({
       overview: "a.md: one change.",
@@ -96,7 +96,7 @@ test("undo brings the previous text back, once, and opens the note it had answer
   assert.throws(() => undoSave(db, doc.id), /nothing to undo/);
 });
 
-test("undo refuses when the file changed after the save, and touches nothing (R2-4)", async () => {
+test("undo refuses when the file changed after the save, and touches nothing", async () => {
   const { db, doc, file, draftId } = await draftOn(Buffer.from("The plan has three parts.\n"));
   saveDraft(db, draftId, doc.id);
   appendFileSync(file, "a newer edit from another tool\n");

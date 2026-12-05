@@ -22,7 +22,7 @@ import {
   setListingStatus,
 } from "./listings.ts";
 
-test("a failed import leaves no handle to the old database open (review)", () => {
+test("a failed import leaves no handle to the old database open", () => {
   const base = mkdtempSync(join(tmpdir(), "kestrel-import-"));
   const db = new DatabaseSync(join(base, "t.db"));
   migrate(db, join(base, "t.db"));
@@ -166,7 +166,7 @@ test("my marks here stay through the mirror; the engine's fields refresh; delete
   assert.deepEqual(again.deals.landed, { new: 0, updated: 0, unchanged: 1 });
 });
 
-test("a ghosted job arrives as Rejected; one sent from kestrel stays Applied; Restore on the sheet outlasts the old delete (review)", () => {
+test("a ghosted job arrives as Rejected; one sent from kestrel stays Applied; Restore on the sheet outlasts the old delete", () => {
   assert.deepEqual(["ghosted", "offer", "made-up-word"].map(jobStatus), ["rejected", "offer", "new"]);
   const base = mkdtempSync(join(tmpdir(), "kestrel-import-review-"));
   const db = new DatabaseSync(join(base, "t.db"));

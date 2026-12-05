@@ -117,7 +117,7 @@ test("status and star stick, and the filters combine", () => {
   assert.equal(normalizeDedupe("Made-up Co", "Head  Keeper!"), "madeup co|head keeper");
 });
 
-test("Priority and the word search see past the window: an old starred row never vanishes (sweep F1)", () => {
+test("Priority and the word search see past the window: an old starred row never vanishes", () => {
   const db = setup();
   // an old starred listing, found long ago
   db.prepare(
@@ -143,7 +143,7 @@ test("Priority and the word search see past the window: an old starred row never
   );
 });
 
-test("two searches sharing one link each keep their own row and their own score (sweep F2)", () => {
+test("two searches sharing one link each keep their own row and their own score", () => {
   const db = setup();
   keepItems(
     db,
@@ -160,7 +160,7 @@ test("two searches sharing one link each keep their own row and their own score 
   assert.equal(scores.size, 2); // each scored by its own spec
 });
 
-test("status and star on a listing that isn't there are refused in words (sweep)", () => {
+test("status and star on a listing that isn't there are refused in words", () => {
   const db = setup();
   assert.throws(() => setListingStatus(db, "nope", "passed"), /no such listing/);
   assert.throws(() => setListingStar(db, "nope", 1), /no such listing/);

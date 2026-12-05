@@ -13,7 +13,7 @@ test("a one-line change diffs as minus and plus between unchanged lines", () => 
   ]);
 });
 
-test("a huge pair of texts diffs without the big matrix, every change still shown (R2-8)", () => {
+test("a huge pair of texts diffs without the big matrix, every change still shown", () => {
   const a = Array.from({ length: 30_000 }, (_, i) => `old line ${i}`).join("\n");
   const b = Array.from({ length: 30_000 }, (_, i) => `new line ${i}`).join("\n");
   const started = Date.now();

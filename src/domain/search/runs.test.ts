@@ -92,12 +92,12 @@ test("Live says what a search is doing: its name, its place in the line, and the
   await runSearch(db, spec, new Date("2026-11-21T13:00:00Z"));
   activity.off("ended", hear);
   assert.equal(alone[0]?.steps[0]?.text, "Made-up: searching");
-  // a total is not a count (review: "read 4 of 6 job pages" turned 25 jobs into 6)
+  // a total is not a count: "read 4 of 6 job pages" counts pages, never the jobs found
   assert.equal(countOf("made-up-board: read 4 of 16 job pages"), null);
   assert.equal(countOf('made-up-board: "words" in a place: 1,025 jobs so far'), 1025);
 });
 
-test("a scheduled round's searches each say their place in it (review: every run was alone in the line)", async () => {
+test("a scheduled round's searches each say their place in it", async () => {
   const { base, db, spec } = setup(ITEM);
   const specsDir = join(base, "round-searches");
   mkdirSync(specsDir);
@@ -189,7 +189,7 @@ test("with no run of the old setup to follow, the mirror runs by the clock while
   assert.ok(nextNight.includes("mirror:v1"));
 });
 
-test("a crashing spec still lands a run row, the tick carries on, and two ticks never overlap (sweep F3)", async () => {
+test("a crashing spec still lands a run row, the tick carries on, and two ticks never overlap", async () => {
   const { base, db } = setup(ITEM);
   const specsDir = join(base, "crash-searches");
   mkdirSync(specsDir);

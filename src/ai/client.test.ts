@@ -46,7 +46,7 @@ test("a model that runs out of room while thinking says so, so the budget gets r
   assert.ok(!chat.ok && chat.why === "out-of-room");
 });
 
-test("an error the door sends inside the stream fails the answer, never half an answer kept as whole (the News bug)", async () => {
+test("an error the door sends inside the stream fails the answer, never half an answer kept as whole", async () => {
   // oMLX, once it has answered 200, reports a failure in the stream: a prompt too big for the memory left, a
   // generation that broke off. The words before it are half an answer
   const s = await startStandIn(() => ({

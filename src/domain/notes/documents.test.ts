@@ -52,7 +52,7 @@ test("a path that leaves the folder is refused, and so is a symlink that points 
   assert.throws(() => openFile(db, settings, join(inside, "looks-inside.md")), /outside the folders/);
 });
 
-test("any UTF-8 text format opens: csv, json, an ending of its own (R2-10)", () => {
+test("any UTF-8 text format opens: csv, json, an ending of its own", () => {
   const { inside, db, settings } = setup();
   writeFileSync(join(inside, "rows.csv"), "name,age\nmade-up,7\n");
   writeFileSync(join(inside, "data.json"), '{"made": "up"}');
@@ -72,7 +72,7 @@ test("a PDF and a non-UTF-8 file are refused with the reason; too big is refused
   assert.throws(() => openFile(db, settings, join(inside, "big.md")), /bigger than/);
 });
 
-test("a file with mixed line endings is refused with the reason (R2-5)", () => {
+test("a file with mixed line endings is refused with the reason", () => {
   const { inside, db, settings } = setup();
   writeFileSync(join(inside, "mixed.md"), "one\r\ntwo\nthree\r\n");
   assert.throws(() => openFile(db, settings, join(inside, "mixed.md")), /mixed line endings/);
@@ -91,12 +91,12 @@ test("BOM, CRLF and a missing final newline are remembered; the kept text is pla
   assert.deepEqual({ ...row }, { bom: 1, eol: "crlf", final_newline: 0 });
 });
 
-test("an upload's own bytes are judged: invalid UTF-8 is refused as the file, not as a rewrite (R2-6)", () => {
+test("an upload's own bytes are judged: invalid UTF-8 is refused as the file, not as a rewrite", () => {
   const { db } = setup();
   assert.throws(() => addUpload(db, "bad.md", Buffer.from([0x68, 0x69, 0xff, 0xfe])), /UTF-8/);
 });
 
-test("an upload faces the same judges as a folder file: binary names and NUL bytes refused (R2-10)", () => {
+test("an upload faces the same judges as a folder file: binary names and NUL bytes refused", () => {
   const { db } = setup();
   assert.throws(() => addUpload(db, "photo.png", Buffer.from("not really a photo")), /not a text format/);
   assert.throws(() => addUpload(db, "blob.md", Buffer.from([0x61, 0x00, 0x62])), /binary content/);

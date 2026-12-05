@@ -110,7 +110,7 @@ test("a deal scores by its cap: under earns the pay part, over says so, no price
   assert.equal(unpriced.parts.pay, 6);
 });
 
-test("a skills list split letter by letter is read back as its words (a corrupted file once named 123 skills)", () => {
+test("a skills list split letter by letter is read back as its words", () => {
   const letters = [..."Apiary, Smoker"];
   const got = scoreJob(
     { title: { want: ["keeper"] }, skills: letters },

@@ -67,7 +67,7 @@ test("Research's questions follow a pick on Research alone; their own pick wins 
   db.close();
 });
 
-test("a pick must be one the door offers; a down door refuses the switch (PF-1)", async () => {
+test("a pick must be one the door offers; a down door refuses the switch", async () => {
   const { createServer } = await import("node:http");
   const { once } = await import("node:events");
   const server = createServer((_req, res) => {

@@ -47,7 +47,7 @@ test("what waits is counted: the fresh great match, the open task, the ungraded 
   ]);
 });
 
-test("the brief counts every lesson up for review, past the practice queue's first page; Interview prep apart (sweep)", () => {
+test("the brief counts every lesson up for review, however many; Interview prep apart", () => {
   const db = setup();
   const pack = addPack(db, "A made-up pack");
   const other = addPack(db, "Made-up answers", "answer-pack"); // Interview prep: not Learn's review

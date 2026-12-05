@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -89,44 +89,5 @@ test("snapshot writes a copy that opens on its own", () => {
   const copy = openDb(to);
   assert.equal((copy.prepare("SELECT w FROM t").get() as { w: string }).w, "made-up");
   copy.close();
-  db.close();
-});
-
-test("Shopping removed (034): the real migrations leave none of its tables", () => {
-  const { file } = fresh();
-  const db = openDb(file);
-  migrate(db, file);
-  const tables = (db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as { name: string }[]).map(
-    (t) => t.name,
-  );
-  for (const gone of ["price_readings", "offers", "products", "wants", "shop_deleted", "brand_sites"])
-    assert.ok(!tables.includes(gone), `${gone} is still there`);
-  assert.ok(tables.includes("model_settings") && tables.includes("ask_messages") && tables.includes("activity"));
-  db.close();
-});
-
-test("Shopping's model calls deleted (036): its own steps' and Ask's on its pages, no other", () => {
-  const { file } = fresh();
-  const db = openDb(file);
-  migrate(db, file);
-  const add = db.prepare(
-    "INSERT INTO model_calls (id, at, model, purpose, ms, outcome) VALUES (?, '2026-12-01T10:00:00Z', 'made-up-model', ?, 1, 'ok')",
-  );
-  const purposes = [
-    "shopping-read:v3",
-    "shopping-check:v3",
-    "ask-shopping:v2",
-    "prices-sort:v1",
-    "ask-prices:v3",
-    "ask-searches:v3",
-  ];
-  purposes.forEach((p, i) => {
-    add.run(String(i), p);
-  });
-  db.exec(readFileSync(new URL("./migrations/036-shopping-calls.sql", import.meta.url), "utf8"));
-  const left = (db.prepare("SELECT purpose FROM model_calls ORDER BY id").all() as { purpose: string }[]).map(
-    (r) => r.purpose,
-  );
-  assert.deepEqual(left, ["prices-sort:v1", "ask-prices:v3", "ask-searches:v3"]);
   db.close();
 });

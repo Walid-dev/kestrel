@@ -165,7 +165,7 @@ test("a set of two: one ask, each document saves on its own, the draft leaves af
   assert.equal(getDraft(db, made.id), null);
 });
 
-test("two files with the same name never receive each other's changes (R2-3)", async () => {
+test("two files with the same name never receive each other's changes", async () => {
   const { mkdirSync, writeFileSync } = await import("node:fs");
   const base = mkdtempSync(join(tmpdir(), "kestrel-samename-"));
   const one = join(base, "one");
@@ -203,7 +203,7 @@ test("two files with the same name never receive each other's changes (R2-3)", a
   assert.equal(ready?.perDocument[b.id].newText, "Beta line.");
 });
 
-test("an invented note id places nothing, and a forgotten note is named, never dropped (R2-2)", async () => {
+test("an invented note id places nothing, and a forgotten note is named, never dropped", async () => {
   const db = setup();
   const doc = addUpload(db, "a.md", "Alpha line. Beta line.");
   const real = addNote(db, doc.id, { text: "alpha to A", quote: "Alpha" });

@@ -3,12 +3,11 @@
 // it, and nothing outside them gets in. A quiz is kept as I take it, archived or deleted when I'm done with it, and
 // Ask on a question sees the question, my answer and the lesson. Made-up lessons only.
 import assert from "node:assert/strict";
-import { copyFileSync, mkdirSync, mkdtempSync, readdirSync } from "node:fs";
+import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
-import { fileURLToPath } from "node:url";
 import { explainPrompt, makePrompt } from "../../ai/quiz/prompt.ts";
 import { Explained, Grade } from "../../ai/quiz/shape.ts";
 import { startStandIn } from "../../ai/stand-in.ts";
@@ -338,26 +337,4 @@ test("archive takes a quiz off the list and keeps it; restore brings it back; de
   assert.equal(pickQuiz(db, { area: "learn", count: 1 }, new Date())[0].lesson, missed.lesson);
   assert.throws(() => archiveQuiz(db, b.id), /isn't there any more/);
   assert.throws(() => deleteQuiz(db, b.id), /isn't there any more/);
-});
-
-test("migration 025 lands on a database that already holds quizzes: each stays on the list", () => {
-  const base = mkdtempSync(join(tmpdir(), "kestrel-quiz-mig-"));
-  const file = join(base, "t.db");
-  const db = new DatabaseSync(file);
-  // the database as it was before 025: every migration up to 024, and a quiz in it
-  const before = join(base, "before");
-  mkdirSync(before);
-  const all = fileURLToPath(new URL("../../db/migrations/", import.meta.url));
-  for (const f of readdirSync(all).filter((f) => Number.parseInt(f, 10) <= 24))
-    copyFileSync(join(all, f), join(before, f));
-  migrate(db, file, before);
-  db.prepare(
-    "INSERT INTO quizzes (id, area, scope, items, answers, place, started, updated) VALUES ('q1', 'learn', 'Old', '[]', '[]', 0, ?, ?)",
-  ).run(NOW.toISOString(), NOW.toISOString());
-  migrate(db, file);
-  assert.equal(getQuiz(db, "q1")?.archived, null);
-  assert.deepEqual(
-    listQuizzes(db).map((q) => q.scope),
-    ["Old"],
-  );
 });

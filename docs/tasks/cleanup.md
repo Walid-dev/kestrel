@@ -122,7 +122,10 @@ Each step is one commit: the check passes, I give the GO, then it deploys.
    the database: nothing deleted.
 2. **Evals out of the check. Done 2026-12-05.** The check runs lint, types, tests, the boundaries and the design check. The evals stay
    as live runs, and the hand-written answers for the stand-in go.
-3. **Tests by rule 3.** File by file: a test that replays one incident goes; a test of a behaviour stays, under that
+3. **Tests by rule 3. Done 2026-12-05:** 332 tests before, 329 after. 33 lost an incident's tag from their names
+   (each guards a behaviour, now named for it alone), and the 3 that replayed one-time migrations (025, 034, 036)
+   went. The pairs that looked alike test different layers or moments, so they stay. Practice's two tests and the
+   Learn import's go with their code. File by file: a test that replays one incident goes; a test of a behaviour stays, under that
    behaviour's name; two that check the same thing become one. The commit gives the counts before and after.
 4. **Rules tuned to one case.** Notes' PDF reading keeps its bullets and wrapped lines and drops the CV's guards.
    The real product in the comment becomes a made-up one.

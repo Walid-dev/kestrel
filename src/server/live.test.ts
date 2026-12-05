@@ -65,7 +65,7 @@ test("Stop, Stop all and Pause reach the old setup in order; a bad chat id is re
   }
 });
 
-test("Stop and Pause take only their own shapes; the old setup's chats are read leniently, one by one (review)", async () => {
+test("Stop and Pause take only their own shapes; the old setup's chats are read leniently, one by one", async () => {
   const asked: string[] = [];
   const at = new Date().toISOString();
   const old = createServer((req, res) => {
@@ -121,7 +121,7 @@ test("Stop and Pause take only their own shapes; the old setup's chats are read 
         ["c2", 1],
       ],
     );
-    // another address that doesn't answer shows nothing, not the first address's chats (review)
+    // another address that doesn't answer shows nothing, not the first address's chats
     const other = new Hono();
     mountLive(other, db, "http://127.0.0.1:9/api/live");
     const none = (await (await other.request("/api/live")).json()) as { chats: unknown[]; queuePaused?: unknown };
@@ -170,7 +170,7 @@ test("the old setup's search shows on Now as one card: its newest step, since it
     { at: at(2), text: "Made-up jobs: made-up-board: 25 found (ok)" },
   ];
   assert.deepEqual(oldRound(steps), { started: steps[1].at, step: steps[2] });
-  // a deep check or a follow-up that runs meanwhile writes to the same log: never the search's step (review)
+  // a deep check or a follow-up that runs meanwhile writes to the same log: never the search's step
   const mixed = [
     ...steps,
     { at: at(1), text: "Deep check (job 42): reading the page" },

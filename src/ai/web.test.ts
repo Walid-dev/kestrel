@@ -86,7 +86,7 @@ test("two empty answers are empty, after two tries only", async () => {
   d.close();
 });
 
-test("a search refused both times says it failed; an empty one says only that it found nothing (the News bug)", async () => {
+test("a search refused both times says it failed; an empty one says only that it found nothing", async () => {
   // oMLX answers a failed search 200 with ok false (its search engine rate limited it): that is a failure, never
   // "nothing found", or the model says the web had nothing on it
   const refused = await door([
@@ -131,9 +131,9 @@ test("the page reader refuses this computer, the home network and the tailnet, b
     "https://[fe80::1]/",
     "https://[fd00::1]/",
     "https://[::ffff:127.0.0.1]/",
-    "http://[::127.0.0.1]/", // IPv4-compatible (review)
-    "https://[::ffff:0:7f00:1]/", // IPv4-translated (review)
-    "https://[2002:7f00:1::]/", // 6to4 (review)
+    "http://[::127.0.0.1]/", // IPv4-compatible
+    "https://[::ffff:0:7f00:1]/", // IPv4-translated
+    "https://[2002:7f00:1::]/", // 6to4
     "https://[2001:0:4136:e378::1]/", // Teredo
     "https://sneaky.example.com/", // one of its addresses is at home
     "https://example.com/moved", // redirected home

@@ -20,7 +20,7 @@ function setup() {
 }
 const copies = () => running().filter((a) => a.kind === "backup");
 
-test("a second copy on the same date lands beside the first (review: the copy failed for hours)", async () => {
+test("a second copy on the same date lands beside the first", async () => {
   const { base, db } = setup();
   const backups = join(base, "backups");
   mkdirSync(backups);
@@ -70,7 +70,7 @@ test("a copy that fails ends its Live entry; the tick's log line names no folder
   assert.match(logged[1], /\(a path\)/);
 });
 
-test("a copy that keeps failing tries once an hour, not every minute (review: one failed Live entry a minute)", async (t) => {
+test("a copy that keeps failing tries once an hour, not every minute", async (t) => {
   const { base, db } = setup();
   const blocked = join(base, "a-file");
   writeFileSync(blocked, ""); // the copies' folder can't be made under a file

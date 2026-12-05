@@ -111,7 +111,7 @@ test("lessonText reads a guide topic's blocks as plain lines, analogies and term
   ]);
 });
 
-test("a lesson into a pack that was never made is refused in words, not a constraint crash (sweep)", () => {
+test("a lesson into a pack that was never made is refused in words, not a constraint crash", () => {
   const db = setup();
   assert.throws(() => addLesson(db, "no-such-pack", "A title", {}), /no such pack/);
 });
