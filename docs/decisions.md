@@ -5,6 +5,11 @@ technical; the plan and the runbook carry the detail.
 
 ## Decided
 
+- **2026-12-05 · The cleanup's leftovers.** Learn's import and the old search specs' converter went: both ran, and
+  git history keeps them. The tasks import stays until its final run, the search import until the search cutover.
+  The first build's runbook, its review rounds and the homes plan (never built) moved to `docs/archive/`, kept for the
+  record. Every plan's status line says what is true.
+
 - **2026-12-05 · One task list: kestrel's.** The agents' instructions point to kestrel's task commands (task-list,
   task-add, task-close, task-reopen) instead of the old Hub's list, so a task an agent adds shows in kestrel. The old
   list's tasks come over once more by the import, run at the Mac: a rerun now adds only what kestrel hasn't got and
@@ -1285,7 +1290,7 @@ technical; the plan and the runbook carry the detail.
   model under their full path, so same-named files cannot cross; undo refuses a file changed since the save; a
   mixed-line-endings file is refused rather than rewritten; uploads send their raw bytes for the server to judge;
   the review diff is bounded; settings errors are path-free; content decides what is text. The outcome table:
-  docs/review/round-2-v0.1.md.
+  docs/archive/review-round-2-v0.1.md.
 
 - **2026-11-21 · Darker ground, the neon working colours, pink kept; Enter submits; the review opens itself.**
   The One Dark structure stays, on a darker ground (`#15171c`) with brighter text, and the working colours step up to
@@ -1349,7 +1354,7 @@ technical; the plan and the runbook carry the detail.
   links before the folder rule and takes UTF-8 only; the pre-migration copy is SQLite's own snapshot (VACUUM INTO),
   proven with WAL data; offline is checked on an opened document with notes; a note being typed survives closing the
   app; a model refusal is a tested failure; npm's 7-day rule is described as the filter it is; dialogs open with
-  showModal(), which Android's Back closes. docs/review/round-1-plan.md has the findings and the outcome.
+  showModal(), which Android's Back closes. docs/archive/review-round-1-plan.md has the findings and the outcome.
 
 - **2026-11-16 · Decision entries are short and technical.**
   What was decided and why, in a few lines; no quotes, no personal details.

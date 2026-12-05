@@ -2,8 +2,8 @@
 
 kestrel is my personal app: one Node process on my computer, which I open on my phone and on the computer over
 Tailscale.
-`docs/PLAN.md` says what it is and `docs/decisions.md` why it is built this way. The runbook, step by step, is
-`docs/tasks/kestrel-execution-plan.html`.
+`docs/PLAN.md` says what it is and `docs/decisions.md` why it is built this way. The first build's runbook, kept for
+the record, is `docs/archive/kestrel-execution-plan.html`.
 
 ## How we work
 

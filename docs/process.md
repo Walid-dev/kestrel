@@ -8,13 +8,13 @@ How kestrel is built: who does what, how each step is checked, and how the work 
 - **Claude Code, the builder:** writes the plan and the code one step at a time, runs the checks, explains each
   step in plain words, then commits and pushes on my GO.
 - **Codex, the reviewer:** a second model. It reviews the plan before a version is built and the version after,
-  against `docs/review/brief.md`.
+  against `docs/archive/review-brief.md`.
 
 Both work on the repo only, with made-up data. Neither opens my data folder or the deployed app.
 
 ## The loop
 
-1. The builder takes the next step from the runbook (`docs/tasks/kestrel-execution-plan.html`).
+1. The builder takes the next step from the runbook (`docs/archive/kestrel-execution-plan.html`).
 2. It builds the step and runs `node --run check`. A new screen is checked on the dev server, with made-up data, in a
    real browser at a phone size.
 3. It explains the step in plain words (AGENTS.md lists the headings).
@@ -24,8 +24,8 @@ Both work on the repo only, with made-up data. Neither opens my data folder or t
 ## Reviews
 
 - **Before:** the plan of each version, before its first build step. The findings go to
-  `docs/review/round-1-plan.md` and are fixed together in one commit, with one GO. Gate 2 starts on that GO.
-- **After:** the finished version. The findings go to `docs/review/round-2-v0.1.md`. Each is fixed in its own commit,
+  `docs/archive/review-round-1-plan.md` and are fixed together in one commit, with one GO. Gate 2 starts on that GO.
+- **After:** the finished version. The findings go to `docs/archive/review-round-2-v0.1.md`. Each is fixed in its own commit,
   with a test that fails without the fix, or answered in writing; one GO covers the batch. Then a confirmation pass.
 
 ## How AI output is checked

@@ -1,6 +1,7 @@
 # Update this lesson — the build plan
 
-**Status: built** (2026-11-29) on its branch, waiting for its review and the live eval.
+**Status: built and merged** (2026-11-29, a95edac). Its live eval hasn't run: `node evals/learn/run.ts --live` runs
+it.
 
 ## What it is
 

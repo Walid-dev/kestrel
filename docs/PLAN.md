@@ -49,7 +49,7 @@ step; Vite builds the phone app. Node's own SQLite database, test runner, fetch 
 
 ## v0.1 · The foundation, and Notes
 
-Planned step by step in `docs/tasks/kestrel-execution-plan.html`.
+Planned step by step in `docs/archive/kestrel-execution-plan.html`, the first build's runbook, kept for the record.
 
 ### Acceptance criteria
 
@@ -177,7 +177,7 @@ Each gets its own step-by-step plan, reviewed, before it starts.
   for three days, then takes over; the bridges (the mirror, Search now and Live through the old server, the old
   collectors) go after two quiet weeks. The plan: [docs/tasks/v1.0-searches-own.md](tasks/v1.0-searches-own.md).
 
-### v1.1 · Homes (proposed 2026-11-25, waiting for my GO)
+### v1.1 · Homes (proposed 2026-11-25, never built; archived 2026-12-05)
 
 - One homes hunt in Searches collects condos and apartments to rent and to buy, at the job and deal hunts' standard:
   the same page, cards, Priority, sheet, Ask, deep checks and pings. Rent or buy, bedrooms, price, area, the site and
@@ -189,7 +189,7 @@ Each gets its own step-by-step plan, reviewed, before it starts.
   read by kestrel's own read-only reader in my data folder; pages only on my yes per site, through one gate. The build
   runs on made-up data; the real hunt waits for v1.0's own collectors and for the agent's Chrome to be kestrel's
   alone. The plan:
-  [docs/tasks/v1.1-homes.md](tasks/v1.1-homes.md).
+  [docs/archive/v1.1-homes.md](archive/v1.1-homes.md).
 
 ### v1.2 and v1.3 · Shopping (removed 2026-12-03)
 
@@ -209,7 +209,7 @@ Each gets its own step-by-step plan, reviewed, before it starts.
 ## The structure
 
 How the one process is organised and who talks to whom: the diagram in
-[the runbook](tasks/kestrel-execution-plan.html#structure). The folder layout and its boundaries are in AGENTS.md.
+[the first build's runbook](archive/kestrel-execution-plan.html#structure). The folder layout and its boundaries are in AGENTS.md.
 
 ## Out of scope
 
@@ -236,4 +236,4 @@ How the one process is organised and who talks to whom: the diagram in
   written before each AI feature, Notes first. Three independent reviews of the draft raised 74 points; all are
   applied.
 
-The step-by-step runbook is `docs/tasks/kestrel-execution-plan.html`.
+The first build's step-by-step runbook is `docs/archive/kestrel-execution-plan.html`.

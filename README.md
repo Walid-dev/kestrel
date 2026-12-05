@@ -35,7 +35,7 @@ node --run deploy                   # committed code only: builds, installs the 
 
 - What it is, and v0.1's acceptance criteria: [docs/PLAN.md](docs/PLAN.md)
 - Why it is built this way: [docs/decisions.md](docs/decisions.md)
-- The runbook, step by step: [docs/tasks/kestrel-execution-plan.html](docs/tasks/kestrel-execution-plan.html)
+- The first build's runbook and its reviews, kept for the record: [docs/archive/](docs/archive/README.md)
 - How it is built and reviewed: [docs/process.md](docs/process.md)
 - Rules for the agents that work here: [AGENTS.md](AGENTS.md)
 

@@ -30,7 +30,6 @@ import { Refused } from "./notes/documents.ts";
 import { getListing } from "./search/listings.ts";
 
 const FILES = { voice: "voice.md", stories: "stories.md", profile: "profile.md" } as const;
-export type Editable = "voice" | "stories";
 const ID = /^[0-9a-f-]{36}$/;
 const str = (v: unknown) => (typeof v === "string" ? v : "");
 
