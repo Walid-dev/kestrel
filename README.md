@@ -11,7 +11,7 @@ saved only when I say so. Nothing leaves the computer.
 
 ```
 npm ci
-node --run check                    # style, types, tests, boundaries, and the eval on a stand-in model
+node --run check                    # style, types, tests, the boundaries and the design check
 PORT=8791 node src/server/main.ts   # the API, on made-up data
 node --run web                      # the screens at http://localhost:5199 (vite forwards /api)
 node --run deploy                   # committed code only: builds, installs the service, publishes on the tailnet
@@ -30,8 +30,8 @@ node --run deploy                   # committed code only: builds, installs the 
   changed since the draft, keeps its permissions and encoding, keeps one previous version for Undo, and moves the
   answered notes to Done. Several documents review together and save one by one.
 - **Offline**: with the computer asleep, the phone shows the last copies and says so; nothing can be saved.
-- **The eval**: labelled, made-up cases written before the feature, run on a stand-in model inside every check, and
-  run live on both local models before first use (`docs/eval/`).
+- **The eval**: labelled, made-up cases written before the feature, run live on the local models before first use
+  and when a model or a prompt changes (`docs/eval/`).
 
 - What it is, and v0.1's acceptance criteria: [docs/PLAN.md](docs/PLAN.md)
 - Why it is built this way: [docs/decisions.md](docs/decisions.md)

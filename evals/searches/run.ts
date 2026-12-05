@@ -1,12 +1,11 @@
 // The Ask eval on a hunt's page, end to end: the made-up hunt made into the page the app builds, through Ask's real
 // prompt and the conversation client, scored on the blocks it writes (a find, a change, a rule for many, none);
-// --stand-in inside the check, --live for the record (docs/eval/). A case asks on the job hunt unless it names the
-// deal hunt.
+// --live runs it, for the record (docs/eval/); without it, nothing runs. A case asks on the job hunt unless it names
+// the deal hunt.
 import { readFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { ASK_MAX_TOKENS, askMessages } from "../../src/ai/ask/prompt.ts";
 import { chatModel, type ModelSettings } from "../../src/ai/client.ts";
-import { startStandIn } from "../../src/ai/stand-in.ts";
 import { searchAskPage } from "../../src/domain/search/ask.ts";
 import type { ListingRow } from "../../src/domain/search/listings.ts";
 import { liveModels } from "../../src/platform/config.ts";
@@ -64,6 +63,11 @@ const { values } = parseArgs({
   },
 });
 
+if (!values.live) {
+  console.error("the eval asks the real models: run it with --live");
+  process.exit(1);
+}
+
 async function runCase(c: Case, settings: ModelSettings, model: string, run: number) {
   const { system, messages } = askMessages(pages[c.page ?? "jobs"], [], c.question);
   const got = await chatModel(settings, { model, system, messages, maxTokens: ASK_MAX_TOKENS, thinking: true }); // the app's own
@@ -74,35 +78,20 @@ async function runCase(c: Case, settings: ModelSettings, model: string, run: num
 }
 
 const results: { name: string; model: string; run: number; pass: boolean; why: string; ms: number }[] = [];
-if (values.live) {
-  const settings = liveModels(values.url); // the real door on purpose, never the made-up folder's dead one
-  const models =
-    values.model === "both"
-      ? [settings.careful, settings.fast]
-      : [values.model === "careful" ? settings.careful : settings.fast];
-  for (const model of models)
-    for (const c of cases)
-      for (let run = 1; run <= Number(values.runs); run++) {
-        const r = await runCase(c, settings, model, run);
-        results.push(r);
-        console.error(
-          `${r.pass ? "pass" : "FAIL"}  ${model}  ${c.name}  run ${run}  ${(r.ms / 1000).toFixed(1)}s${r.pass ? "" : `  ${r.why}`}`,
-        );
-      }
-} else {
-  const standIn = await startStandIn((body) => {
-    const asked = body.messages.at(-1)?.content ?? "";
-    return { content: cases.find((x) => asked === x.question)?.good ?? "" };
-  });
-  const settings: ModelSettings = {
-    url: standIn.url,
-    careful: "careful-model",
-    fast: "fast-model",
-    contextChars: 200_000,
-  };
-  for (const c of cases) results.push(await runCase(c, settings, "fast-model", 1));
-  await standIn.close();
-}
+const settings = liveModels(values.url); // the real door on purpose, never the made-up folder's dead one
+const models =
+  values.model === "both"
+    ? [settings.careful, settings.fast]
+    : [values.model === "careful" ? settings.careful : settings.fast];
+for (const model of models)
+  for (const c of cases)
+    for (let run = 1; run <= Number(values.runs); run++) {
+      const r = await runCase(c, settings, model, run);
+      results.push(r);
+      console.error(
+        `${r.pass ? "pass" : "FAIL"}  ${model}  ${c.name}  run ${run}  ${(r.ms / 1000).toFixed(1)}s${r.pass ? "" : `  ${r.why}`}`,
+      );
+    }
 if (values.md) {
   console.log("| case | model | run | result | time |");
   console.log("| --- | --- | --- | --- | --- |");

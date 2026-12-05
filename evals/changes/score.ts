@@ -6,9 +6,6 @@ export type Case = {
   name: string;
   documents: { name: string; text: string }[];
   notes: { id: string; document: string; quote: string; text: string }[];
-  good: unknown;
-  bad: unknown;
-  badWhy: string; // what the scorer must say about the bad answer
 };
 
 export function score(c: Case, raw: unknown): { pass: boolean; reasons: string[] } {

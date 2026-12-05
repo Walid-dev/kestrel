@@ -1,11 +1,10 @@
 // The drawings eval, end to end: a made-up Learn page through Ask's real prompt (with the catalog) and the
-// conversation client, scored on the drawings it writes; --stand-in inside the check, --live for the record
-// (docs/eval/). Both local models: --model both.
+// conversation client, scored on the drawings it writes; --live runs it, for the record (docs/eval/), and without
+// it nothing runs. Both local models: --model both.
 import { readFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { ASK_MAX_TOKENS, type AskPage, askMessages } from "../../src/ai/ask/prompt.ts";
 import { chatModel, type ModelSettings } from "../../src/ai/client.ts";
-import { startStandIn } from "../../src/ai/stand-in.ts";
 import { liveModels } from "../../src/platform/config.ts";
 import { type Case, score } from "./score.ts";
 
@@ -28,6 +27,10 @@ const { values } = parseArgs({
     show: { type: "boolean", default: false }, // print a failed answer's start, to see what it drew instead
   },
 });
+if (!values.live) {
+  console.error("the eval asks the real models: run it with --live");
+  process.exit(1);
+}
 const only = values.case ? new Set(values.case.split(",")) : null;
 
 async function runCase(c: Case, settings: ModelSettings, model: string, run: number) {
@@ -41,35 +44,20 @@ async function runCase(c: Case, settings: ModelSettings, model: string, run: num
 }
 
 const results: { name: string; model: string; run: number; pass: boolean; why: string; ms: number }[] = [];
-if (values.live) {
-  const settings = liveModels(values.url); // the real door on purpose, never the made-up folder's dead one
-  const models =
-    values.model === "both"
-      ? [settings.careful, settings.fast]
-      : [values.model === "careful" ? settings.careful : settings.fast];
-  for (const model of models)
-    for (const c of cases.filter((x) => !only || only.has(x.name)))
-      for (let run = 1; run <= Number(values.runs); run++) {
-        const r = await runCase(c, settings, model, run);
-        results.push(r);
-        console.error(
-          `${r.pass ? "pass" : "FAIL"}  ${model}  ${c.name}  run ${run}  ${(r.ms / 1000).toFixed(1)}s${r.pass ? "" : `  ${r.why}`}`,
-        );
-      }
-} else {
-  const standIn = await startStandIn((body) => {
-    const asked = body.messages.at(-1)?.content ?? "";
-    return { content: cases.find((x) => asked === x.question)?.good ?? "" };
-  });
-  const settings: ModelSettings = {
-    url: standIn.url,
-    careful: "careful-model",
-    fast: "fast-model",
-    contextChars: 200_000,
-  };
-  for (const c of cases) results.push(await runCase(c, settings, "fast-model", 1));
-  await standIn.close();
-}
+const settings = liveModels(values.url); // the real door on purpose, never the made-up folder's dead one
+const models =
+  values.model === "both"
+    ? [settings.careful, settings.fast]
+    : [values.model === "careful" ? settings.careful : settings.fast];
+for (const model of models)
+  for (const c of cases.filter((x) => !only || only.has(x.name)))
+    for (let run = 1; run <= Number(values.runs); run++) {
+      const r = await runCase(c, settings, model, run);
+      results.push(r);
+      console.error(
+        `${r.pass ? "pass" : "FAIL"}  ${model}  ${c.name}  run ${run}  ${(r.ms / 1000).toFixed(1)}s${r.pass ? "" : `  ${r.why}`}`,
+      );
+    }
 if (values.md) {
   console.log("| case | model | run | result | time |");
   console.log("| --- | --- | --- | --- | --- |");
@@ -80,4 +68,3 @@ if (values.md) {
 }
 const failed = results.filter((r) => !r.pass);
 console.error(`${results.length - failed.length} of ${results.length} runs pass`);
-if (failed.length && !values.live) process.exitCode = 1;

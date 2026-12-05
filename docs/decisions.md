@@ -5,6 +5,13 @@ technical; the plan and the runbook carry the detail.
 
 ## Decided
 
+- **2026-12-05 · The evals leave the check.** The check is lint, types, tests, the boundaries and the design check.
+  An eval runs live only (`--live`), when its model or prompt changes; without the flag a runner says so and stops.
+  The stand-in runs went, with the hand-written good, bad and guard answers and the scorer tests built on them: they
+  tested the scorer against my own answers, not the model, and every new case needed one more answer. What the guard
+  answers checked (a source that wasn't read is dropped, a change left with none is left out) stays in the lesson
+  update's domain test. Unit tests keep their stand-in model.
+
 - **2026-12-05 · Prices removed, to the branch `prices`.** It missed its goal: the search (oMLX's ddgs, US region)
   never shows a country's specialist and discount shops, where an exact product costs least, and the local model
   doesn't know them, so its best price was rarely the lowest. Prompt rules and made-up cases can't fix a search's

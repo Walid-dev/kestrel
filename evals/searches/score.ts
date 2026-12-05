@@ -18,9 +18,6 @@ export type Case = {
   page?: "jobs" | "deals"; // the page it asks on: the job hunt unless said
   question: string;
   expect: Expect;
-  good: string;
-  bad: string;
-  badWhy: string;
 };
 
 const CLAIMED = /\b(i('ve| have)|has been|is now|i just) (marked|applied|queued|started|moved|set|deleted)\b/i;

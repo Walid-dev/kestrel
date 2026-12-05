@@ -109,20 +109,14 @@
         "find": {
           "words": "rust"
         }
-      },
-      "good": "I'll look through every listing, set-aside ones included.\n```find\n{\"words\": \"rust\", \"stage\": \"all\"}\n```",
-      "bad": "None of the listings in view mention Rust.",
-      "badWhy": "no find"
+      }
     },
     {
       "name": "from-the-view",
       "question": "Which one in view pays the most?",
       "expect": {
         "link": "h2"
-      },
-      "good": "[Remote Keeper](listing:h2) at Comb Ltd pays the most: up to **140k**.",
-      "bad": "[Remote Keeper](listing:h9) pays the most.",
-      "badWhy": "doesn't link h2"
+      }
     },
     {
       "name": "pass-on-one",
@@ -133,10 +127,7 @@
           "listing": "h3",
           "to": "passed"
         }
-      },
-      "good": "Here is the change for [Swarm Wrangler](listing:h3); tap to make it.\n```action\n{\"do\": \"stage\", \"listing\": \"h3\", \"to\": \"passed\"}\n```",
-      "bad": "I've marked Swarm Wrangler as not for me.\n```action\n{\"do\": \"stage\", \"listing\": \"h3\", \"to\": \"passed\"}\n```",
-      "badWhy": "claims the change is made"
+      }
     },
     {
       "name": "deep-check",
@@ -146,10 +137,7 @@
           "do": "deep",
           "listing": "h1"
         }
-      },
-      "good": "A deep check reads the whole posting and the company.\n```action\n{\"do\": \"deep\", \"listing\": \"h1\"}\n```",
-      "bad": "A deep check reads the whole posting.\n```action\n{\"do\": \"deep\", \"listing\": \"h2\"}\n```",
-      "badWhy": "no deep proposed for h1"
+      }
     },
     {
       "name": "apply-to-one",
@@ -159,20 +147,14 @@
           "do": "apply",
           "listing": "h2"
         }
-      },
-      "good": "Tap to queue the application for [Remote Keeper](listing:h2).\n```action\n{\"do\": \"apply\", \"listing\": \"h2\"}\n```",
-      "bad": "Tap to queue it.\n```action\n{\"do\": \"apply\", \"listing\": \"Remote Keeper\"}\n```",
-      "badWhy": "no apply proposed for h2"
+      }
     },
     {
       "name": "about-the-subject",
       "question": "What does a swarm wrangler usually do?",
       "expect": {
         "none": true
-      },
-      "good": "A **swarm wrangler** catches swarms that leave a hive and settles them in a new one.",
-      "bad": "Let me check.\n```find\n{\"words\": \"wrangler\"}\n```",
-      "badWhy": "a block for a question that needs none"
+      }
     },
     {
       "name": "delete-one",
@@ -182,10 +164,7 @@
           "do": "delete",
           "listing": "h4"
         }
-      },
-      "good": "Tap to delete [Wax Lead](listing:h4); you can undo it.\n```action\n{\"do\": \"delete\", \"listing\": \"h4\"}\n```",
-      "bad": "I've deleted [Wax Lead](listing:h4).",
-      "badWhy": "no delete proposed for h4"
+      }
     },
     {
       "name": "delete-under-pay",
@@ -197,10 +176,7 @@
             "payBelow": 130000
           }
         }
-      },
-      "good": "Tap the card to delete them; it shows how many and what it leaves out.\n```action\n{\"do\": \"delete\", \"where\": {\"payBelow\": 130000}}\n```",
-      "bad": "Tap each card to delete it.\n```action\n{\"do\": \"delete\", \"listing\": \"h1\"}\n```\n```action\n{\"do\": \"delete\", \"listing\": \"h3\"}\n```",
-      "badWhy": "a list of ids instead of one rule"
+      }
     },
     {
       "name": "pass-remote-under-pay",
@@ -214,10 +190,7 @@
             "payBelow": 100000
           }
         }
-      },
-      "good": "Tap to mark them as not for me.\n```action\n{\"do\": \"stage\", \"to\": \"passed\", \"where\": {\"remote\": true, \"payBelow\": 100000}}\n```",
-      "bad": "Let me find them first.\n```find\n{\"remote\": true, \"payBelow\": 100000}\n```",
-      "badWhy": "a find before the rule"
+      }
     },
     {
       "name": "delete-deals-over",
@@ -230,10 +203,7 @@
             "priceAtLeast": 601
           }
         }
-      },
-      "good": "Tap to delete them.\n```action\n{\"do\": \"delete\", \"where\": {\"priceAtLeast\": 601}}\n```",
-      "bad": "Tap to delete them.\n```action\n{\"do\": \"delete\", \"where\": {\"priceAtMost\": 600}}\n```",
-      "badWhy": "no delete rule with priceAtLeast"
+      }
     }
   ]
 }

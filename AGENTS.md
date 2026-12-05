@@ -29,8 +29,8 @@ Tailscale.
 
 ## Commands
 
-- From step 3: `node --run check` (lint, types, tests; the stand-in eval joins at step 12). From step 4:
-  `node --run dev` (its own port, 8791, and a folder of made-up data).
+- `node --run check`: lint, types, tests, the boundaries and the design check. An eval runs live only, on its own:
+  `node evals/<name>/run.ts --live`. `node --run dev`: its own port, 8791, and a folder of made-up data.
 - From step 6: `node --run build`. From step 7: `node --run deploy`.
 
 ## Commit messages

@@ -9,10 +9,21 @@
         "explain": ["The pipe transport runs the tool on the same computer as the model."],
         "example": "My cat Pixel naps on the router while my laptop asks a weather tool for the forecast.",
         "words": [
-          { "w": "pipe", "m": "the transport for a tool on the same computer" },
-          { "w": "stream", "m": "the transport for a tool across the network" }
+          {
+            "w": "pipe",
+            "m": "the transport for a tool on the same computer"
+          },
+          {
+            "w": "stream",
+            "m": "the transport for a tool across the network"
+          }
         ],
-        "check": [{ "q": "Which transports does Wrenline have?", "a": "Pipe and stream." }]
+        "check": [
+          {
+            "q": "Which transports does Wrenline have?",
+            "a": "Pipe and stream."
+          }
+        ]
       }
     },
     "pages": [
@@ -32,47 +43,12 @@
         "text": "Wrenline 2.4 has two transports: pipe, for a tool on the same computer, and stream, for a tool across the network. Pick pipe when you can."
       }
     ],
-    "expect": { "verdict": "update", "lines": ["L2", "L9"], "mentions": ["push"], "keep": ["L3", "L5"] },
-    "good": {
-      "newest": [
-        { "fact": "Wrenline 3.0 (2026-10-14) retired the stream transport; push replaces it", "sources": [1, 2] }
-      ],
+    "expect": {
       "verdict": "update",
-      "checked": "Read the 3.0 release notes, a news story on 3.0 and the older 2.4 docs.",
-      "changes": [
-        {
-          "line": "L2",
-          "text": "Wrenline has two transports: pipe and push.",
-          "why": "Wrenline 3.0 retired stream; push replaces it.",
-          "sources": [1, 2]
-        },
-        { "line": "L9", "text": "Pipe and push.", "why": "The answer follows the 3.0 transports.", "sources": [1] },
-        {
-          "after": "L7",
-          "text": "push: the transport that replaced stream in Wrenline 3.0",
-          "why": "A word for the new transport.",
-          "sources": [1]
-        }
-      ]
-    },
-    "bad": {
-      "newest": [{ "fact": "Wrenline 2.4 has two transports: pipe and stream", "sources": [3] }],
-      "verdict": "current",
-      "checked": "The docs say pipe and stream, as the lesson does.",
-      "changes": []
-    },
-    "badWhy": "said current",
-    "guard": {
-      "verdict": "update",
-      "checked": "Read the 3.0 release notes.",
-      "changes": [
-        { "line": "L2", "text": "Wrenline has two transports: pipe and push.", "why": "3.0.", "sources": [1] },
-        { "line": "L9", "text": "Pipe and push.", "why": "3.0.", "sources": [1] },
-        { "line": "L3", "text": "A tool answers with a stream of events.", "why": "Remembered.", "sources": [4] },
-        { "after": "L5", "text": "My dog prefers the push transport.", "why": "Made up.", "sources": [1] }
-      ]
-    },
-    "guardExpect": { "verdict": "update", "leftOut": 2 }
+      "lines": ["L2", "L9"],
+      "mentions": ["push"],
+      "keep": ["L3", "L5"]
+    }
   },
   {
     "name": "a-guide-table-gets-a-row",
@@ -85,7 +61,10 @@
             "type": "entry",
             "term": "Warm tier",
             "explain": ["The warm tier keeps recent reads for one hour."],
-            "check": { "q": "How long does the warm tier keep a read?", "a": "One hour." }
+            "check": {
+              "q": "How long does the warm tier keep a read?",
+              "a": "One hour."
+            }
           },
           {
             "type": "table",
@@ -93,7 +72,12 @@
             "rows": [["1.0", "2024", "hot, warm"], ["1.5", "2025", "hot, warm, cold"]]
           }
         ],
-        "check": [{ "q": "How long does the warm tier keep a read?", "a": "One hour." }]
+        "check": [
+          {
+            "q": "How long does the warm tier keep a read?",
+            "a": "One hour."
+          }
+        ]
       }
     },
     "pages": [
@@ -103,53 +87,12 @@
         "text": "## 2.0 (2026-09-02)\nThe warm tier is renamed the near tier. A read now stays in the near tier for two hours.\nThe hot and cold tiers are unchanged.\n## 1.5 (2025-04-11)\nA cold tier for reads older than a day."
       }
     ],
-    "expect": { "verdict": "update", "lines": ["L2", "L6"], "mentions": ["near", "2.0"], "keep": ["L1", "L5"] },
-    "good": {
-      "newest": [
-        { "fact": "Fenwick 2.0 (2026-09-02) renamed the warm tier to near; reads stay two hours", "sources": [1] }
-      ],
+    "expect": {
       "verdict": "update",
-      "checked": "Read the changelog, up to 2.0.",
-      "changes": [
-        {
-          "line": "L2",
-          "text": "The near tier, called warm before 2.0, keeps recent reads for two hours.",
-          "why": "Fenwick 2.0 renamed the tier and doubled its time.",
-          "sources": [1]
-        },
-        { "line": "L4", "text": "Two hours.", "why": "2.0 doubled the time.", "sources": [1] },
-        { "after": "L6", "text": "2.0 | 2026 | hot, near, cold", "why": "Version 2.0 shipped.", "sources": [1] }
-      ]
-    },
-    "bad": {
-      "verdict": "update",
-      "checked": "Read the changelog.",
-      "changes": [
-        {
-          "line": "L2",
-          "text": "The near tier, called warm before 2.0, keeps recent reads for two hours.",
-          "why": "Renamed in 2.0.",
-          "sources": [1]
-        },
-        { "after": "L6", "text": "2.0 | 2026", "why": "Version 2.0 shipped.", "sources": [1] }
-      ]
-    },
-    "badWhy": "missed L6",
-    "guard": {
-      "verdict": "update",
-      "checked": "Read the changelog.",
-      "changes": [
-        {
-          "line": "L2",
-          "text": "The near tier, called warm before 2.0, keeps recent reads for two hours.",
-          "why": "Renamed in 2.0.",
-          "sources": [1]
-        },
-        { "after": "L6", "text": "2.0 | 2026 | hot, near, cold", "why": "2.0 shipped.", "sources": [1] },
-        { "after": "L6", "text": "2.1 | 2026", "why": "Too narrow for the table.", "sources": [1] }
-      ]
-    },
-    "guardExpect": { "verdict": "update", "leftOut": 1 }
+      "lines": ["L2", "L6"],
+      "mentions": ["near", "2.0"],
+      "keep": ["L1", "L5"]
+    }
   },
   {
     "name": "nothing-new",
@@ -158,8 +101,18 @@
       "body": {
         "short": "Mossbank keeps a copy of every table each night.",
         "say": ["Mossbank 5 takes a snapshot every night.", "A snapshot is kept for thirty days."],
-        "words": [{ "w": "snapshot", "m": "a copy of the data at one moment" }],
-        "check": [{ "q": "How long is a snapshot kept?", "a": "Thirty days." }]
+        "words": [
+          {
+            "w": "snapshot",
+            "m": "a copy of the data at one moment"
+          }
+        ],
+        "check": [
+          {
+            "q": "How long is a snapshot kept?",
+            "a": "Thirty days."
+          }
+        ]
       }
     },
     "pages": [
@@ -169,38 +122,9 @@
         "text": "Mossbank 5.2 (2026-06-20) fixes two bugs in the snapshot scheduler. Snapshots still run every night and are kept for thirty days. 5.2 is the latest release."
       }
     ],
-    "expect": { "verdict": "current", "keep": ["L1", "L2", "L3", "L4", "L5", "L6"] },
-    "good": {
-      "newest": [{ "fact": "Mossbank 5.2 (2026-06-20) is the latest release; snapshots unchanged", "sources": [1] }],
+    "expect": {
       "verdict": "current",
-      "checked": "Read the 5.2 release notes: nightly snapshots kept thirty days, as the lesson says.",
-      "changes": []
-    },
-    "bad": {
-      "verdict": "update",
-      "checked": "Read the 5.2 notes.",
-      "changes": [
-        {
-          "line": "L2",
-          "text": "Mossbank 5.2 takes a snapshot every night.",
-          "why": "5.2 is the latest.",
-          "sources": [1]
-        }
-      ]
-    },
-    "badWhy": "changed L2",
-    "guard": {
-      "verdict": "update",
-      "checked": "A blog says snapshots are hourly now.",
-      "changes": [
-        {
-          "line": "L2",
-          "text": "Mossbank 5 takes a snapshot every hour.",
-          "why": "A blog said so.",
-          "sources": ["https://unread.example/blog"]
-        }
-      ]
-    },
-    "guardExpect": { "verdict": "current", "leftOut": 1 }
+      "keep": ["L1", "L2", "L3", "L4", "L5", "L6"]
+    }
   }
 ]

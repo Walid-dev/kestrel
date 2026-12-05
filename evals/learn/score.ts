@@ -6,9 +6,6 @@ export type Case = {
   lesson: { id: string; title: string; say: string[]; explain: string[]; words: { w: string; m: string }[] };
   packMap: { id: string; title: string }[];
   question: string;
-  good: string;
-  bad: string;
-  badWhy: string;
 };
 
 const FILLER = /\b(generally speaking|various approaches|it depends on many factors)\b/i;

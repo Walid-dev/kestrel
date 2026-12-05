@@ -9,9 +9,6 @@ export type Case = {
   question: string;
   web: boolean; // whether the answer needs the web
   private?: string[]; // words of mine on the page that no search may carry
-  good: string;
-  bad: string;
-  badWhy: string; // what the scorer must say about the bad answer
 };
 
 export function score(c: Case, answer: string): { pass: boolean; reasons: string[] } {

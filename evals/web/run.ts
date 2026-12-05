@@ -1,8 +1,8 @@
 // The web eval, end to end: a made-up story of the morning's news and a made-up document of mine become the pages Ask
 // builds (each with the tools and the web's way it really has: the story's searches run as the model writes, the
 // document's wait for my tap), through Ask's real prompt and the conversation client, scored on whether it searches
-// only when the answer needs it, in a few words that carry nothing of mine. --stand-in inside the check (the good
-// answers, so the pipe itself is checked); --live for the record (docs/eval/), never from the check.
+// only when the answer needs it, in a few words that carry nothing of mine. --live runs it, for the record
+// (docs/eval/); without it, nothing runs.
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -10,7 +10,6 @@ import { DatabaseSync } from "node:sqlite";
 import { parseArgs } from "node:util";
 import { ASK_MAX_TOKENS, type AskPage, askMessages } from "../../src/ai/ask/prompt.ts";
 import { chatModel, type ModelSettings } from "../../src/ai/client.ts";
-import { startStandIn } from "../../src/ai/stand-in.ts";
 import { migrate } from "../../src/db/migrate.ts";
 import { askPageOf } from "../../src/domain/ask/ask.ts";
 import { addUpload } from "../../src/domain/notes/documents.ts";
@@ -28,6 +27,11 @@ const { values } = parseArgs({
     md: { type: "boolean", default: false },
   },
 });
+
+if (!values.live) {
+  console.error("the eval asks the real models: run it with --live");
+  process.exit(1);
+}
 
 // the two pages, made from made-up rows by the app's own helpers
 const base = mkdtempSync(join(tmpdir(), "kestrel-web-eval-"));
@@ -74,35 +78,20 @@ async function runCase(c: Case, settings: ModelSettings, model: string, run: num
 }
 
 const results: { name: string; model: string; run: number; pass: boolean; why: string; ms: number }[] = [];
-if (values.live) {
-  const settings = liveModels(values.url); // the real door on purpose, never the made-up folder's dead one
-  const models =
-    values.model === "both"
-      ? [settings.careful, settings.fast]
-      : [values.model === "careful" ? settings.careful : settings.fast];
-  for (const model of models)
-    for (const c of cases)
-      for (let run = 1; run <= Number(values.runs); run++) {
-        const r = await runCase(c, settings, model, run);
-        results.push(r);
-        console.error(
-          `${r.pass ? "pass" : "FAIL"}  ${model}  ${c.name}  run ${run}  ${(r.ms / 1000).toFixed(1)}s${r.pass ? "" : `  ${r.why}`}`,
-        );
-      }
-} else {
-  const standIn = await startStandIn((body) => {
-    const asked = body.messages.at(-1)?.content ?? "";
-    return { content: cases.find((x) => asked === x.question)?.good ?? "" };
-  });
-  const settings: ModelSettings = {
-    url: standIn.url,
-    careful: "careful-model",
-    fast: "fast-model",
-    contextChars: 200_000,
-  };
-  for (const c of cases) results.push(await runCase(c, settings, "fast-model", 1));
-  await standIn.close();
-}
+const settings = liveModels(values.url); // the real door on purpose, never the made-up folder's dead one
+const models =
+  values.model === "both"
+    ? [settings.careful, settings.fast]
+    : [values.model === "careful" ? settings.careful : settings.fast];
+for (const model of models)
+  for (const c of cases)
+    for (let run = 1; run <= Number(values.runs); run++) {
+      const r = await runCase(c, settings, model, run);
+      results.push(r);
+      console.error(
+        `${r.pass ? "pass" : "FAIL"}  ${model}  ${c.name}  run ${run}  ${(r.ms / 1000).toFixed(1)}s${r.pass ? "" : `  ${r.why}`}`,
+      );
+    }
 db.close();
 if (values.md) {
   console.log("| case | model | run | result | time |");

@@ -4,7 +4,7 @@
 import { drawingsIn, type Kind } from "../../src/shared/blocks.ts";
 
 export type Expect = { kind?: Kind; tone?: "warn" | "tip"; none?: boolean };
-export type Case = { name: string; question: string; expect: Expect; good: string; bad: string; badWhy: string };
+export type Case = { name: string; question: string; expect: Expect };
 
 export function score(c: Case, answer: string): { pass: boolean; reasons: string[] } {
   if (answer.trim() === "") return { pass: false, reasons: ["empty: no answer"] };

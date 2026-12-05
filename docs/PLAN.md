@@ -81,9 +81,9 @@ Planned step by step in `docs/tasks/kestrel-execution-plan.html`.
 12. A model call never crashes the app. A timeout, a refusal or an answer in the wrong shape becomes a failed draft
     with the reason. Each call records the model, the prompt version, the time and the token counts, never the words.
     Logs never hold a file name or a document's words.
-13. The check (lint, types, tests and the eval on a stand-in model) runs before every commit. The eval's labelled,
-    made-up cases are written before the feature they test, and a live run on the local models picks the default
-    model for each speed before I first use Notes.
+13. The check (lint, types, tests, the boundaries and the design check) runs before every commit. The eval's
+    labelled, made-up cases are written before the feature they test, and a live run on the local models picks the
+    default model for each speed before I first use Notes; the evals run live only (2026-12-05).
 14. The app runs under launchd, macOS's service keeper, from committed code only. It comes back after a crash and
     after a restart of the computer, and a restart loses nothing. The database is copied before any change to its
     tables.

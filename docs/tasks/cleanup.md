@@ -120,7 +120,7 @@ Each step is one commit: the check passes, I give the GO, then it deploys.
    removed, how to bring it back, and the design for a comeback: the shops first, then the product on each. The list
    engine went with it, and the violet. Its table, its rows, the record of its model calls and Ask's threads stay in
    the database: nothing deleted.
-2. **Evals out of the check.** The check runs lint, types, tests, the boundaries and the design check. The evals stay
+2. **Evals out of the check. Done 2026-12-05.** The check runs lint, types, tests, the boundaries and the design check. The evals stay
    as live runs, and the hand-written answers for the stand-in go.
 3. **Tests by rule 3.** File by file: a test that replays one incident goes; a test of a behaviour stays, under that
    behaviour's name; two that check the same thing become one. The commit gives the counts before and after.
