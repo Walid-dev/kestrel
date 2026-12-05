@@ -612,7 +612,7 @@ export function LearnPacks({ area = "learn" }: { area?: Area }) {
           <Figures
             counts={o.summary}
             action={
-              <Link to={`/learn/practice?area=${area}`} className="btn btn-primary">
+              <Link to={`/quiz?area=${area}`} className="btn btn-primary">
                 Start the review
               </Link>
             }

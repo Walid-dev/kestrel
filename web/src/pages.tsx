@@ -21,7 +21,6 @@ const load = {
   searchSettings: () => import("./search/settings.tsx"),
   applications: () => import("./apply/applications.tsx"),
   lesson: () => import("./learn/lesson.tsx"),
-  practice: () => import("./learn/practice.tsx"),
   helper: () => import("./learn/helper.tsx"),
   tasks: () => import("./tasks.tsx"),
   cost: () => import("./cost.tsx"),
@@ -41,7 +40,6 @@ export const SearchSettings = lazy(() => load.searchSettings().then((m) => ({ de
 export const LearnPacks = lazy(() => load.learnPacks().then((m) => ({ default: m.LearnPacks })));
 export const LearnPack = lazy(() => load.learnPacks().then((m) => ({ default: m.LearnPack })));
 export const LearnLesson = lazy(() => load.lesson().then((m) => ({ default: m.LearnLesson })));
-export const LearnPractice = lazy(() => load.practice().then((m) => ({ default: m.LearnPractice })));
 export const InterviewHelper = lazy(() => load.helper().then((m) => ({ default: m.InterviewHelper })));
 export const LivePage = lazy(() => load.live().then((m) => ({ default: m.LivePage })));
 export const NotesList = lazy(() => load.notesList().then((m) => ({ default: m.NotesList })));

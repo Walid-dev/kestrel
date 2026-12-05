@@ -196,9 +196,7 @@ reading width is 720.
   a ring), what it holds under it (one muted subline, facts with only the values bold), then `actions` (`.btn-sm`,
   `.btn-quiet`). `to` or `onOpen` opens it by its title; `onRemove` and `removeLabel` give it the ✕ (it waits out of
   sight under a mouse until hover or focus); `tone` colours its edge; `wide` spans the grid's row. A card built by hand
-  (a question in Practice) spells its top line with the same classes: `.card-meta`, `.card-meta-main`, `.card-end`, or
-  `.card-end-link` for a link in the end's place (the lesson a question comes from: quiet, cut short, 44 tall on
-  touch).
+  spells its top line with the same classes: `.card-meta`, `.card-meta-main` and `.card-end`.
 - `Figures` and `Figure` (`web/src/ui/figures.tsx`) — a page's figures, one strip of cells before its detail (Home's
   morning, Learn's lessons, Cost, Applications): each cell its `label` (an eyebrow), a dot in its `tone` and the
   `value` in mono, a `note` beside it or lines under it (`children`); `to` makes the cell a link, `hint` says what it

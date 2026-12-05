@@ -5,6 +5,13 @@ technical; the plan and the runbook carry the detail.
 
 ## Decided
 
+- **2026-12-05 · Practice removed, to the branch `practice`; Quiz moves the review.** Practice and Quiz drilled the
+  same lessons; Quiz marks my answer in my words. A Quiz mark now moves the lesson's next review: right counts as Knew
+  it when the lesson is due or new (an early right leaves it on its day, so a quiz that asks one lesson several times
+  never pushes it out weeks), and partly, wrong or I don't know count as Again. Home's Lessons due and Learn's Start
+  the review open Quiz on their area. A lesson's own Knew it and Again stay. Gone with Practice: its page, its due
+  list (`/api/learn/due`, `practiceList`) and their tests. It had no data of its own.
+
 - **2026-12-05 · Notes' PDF reading drops the CV's guards.** A PDF's lines join when one only goes on with the
   sentence above (a small word, a comma, a hyphen or an open bracket at its end, a word in lower case at the next
   one's start), and a bullet makes a list item, in every document. The guards tuned to one CV went, in the reader and

@@ -16,7 +16,6 @@ import {
   LearnLesson,
   LearnPack,
   LearnPacks,
-  LearnPractice,
   LivePage,
   Models,
   News,
@@ -60,7 +59,6 @@ if (rootEl)
                 <Route path="learn" element={<LearnPacks />} />
                 <Route path="learn/pack/:id" element={<LearnPack />} />
                 <Route path="learn/lesson/:id" element={<LearnLesson />} />
-                <Route path="learn/practice" element={<LearnPractice />} />
                 <Route path="learn/live" element={<InterviewHelper />} />
                 <Route path="interview" element={<LearnPacks area="interview" />} />
                 <Route path="interview/helper" element={<InterviewHelper />} />

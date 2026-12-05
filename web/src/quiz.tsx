@@ -98,7 +98,10 @@ export function Quiz() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const sure = useConfirm();
-  const [area, setArea] = useState<Area>("learn");
+  // the area a link names (Start the review, on Learn or Interview prep), else Learn
+  const [area, setArea] = useState<Area>(() =>
+    new URLSearchParams(location.search).get("area") === "interview" ? "interview" : "learn",
+  );
   const [from, setFrom] = useState(""); // "" everything, or "group:<name>"
   const [packsPicked, setPacksPicked] = useState<string[]>([]);
   const [lessonsPicked, setLessonsPicked] = useState<string[]>([]);

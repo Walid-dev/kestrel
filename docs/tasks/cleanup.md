@@ -154,7 +154,7 @@ Each step is one commit: the check passes, I give the GO, then it deploys.
    Quiz asks questions from the lessons; I answer in my words, and the model marks and explains. Quiz puts the missed
    and due lessons first, but its marks don't move a lesson's next review.
 
-   My read: Quiz stays, Practice goes to its branch. A Quiz mark then moves the lesson's next review (right counts
+   Decided and done 2026-12-05: Quiz stays, Practice is on its branch. A Quiz mark then moves the lesson's next review (right counts
    as Knew it, anything else as Again), and Home's Lessons due opens Quiz. A lesson's own Knew it and Again stay.
 4. **Tasks.** There are two lists. The agents' instructions still send their tasks to the old Hub's list. kestrel's
    list carried the old one over once (45 tasks) and has its own commands for agents (task-add, task-close, and the

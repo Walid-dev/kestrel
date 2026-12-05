@@ -19,7 +19,7 @@ import { recordCall } from "../calls.ts";
 import { modelFor } from "../models.ts";
 import { Refused } from "../notes/documents.ts";
 import { type Area, getLesson, LessonBody, lessonText } from "./lessons.ts";
-import { lessonStates } from "./review.ts";
+import { gradeLesson, lessonStates } from "./review.ts";
 
 // a model that didn't answer because its door is down: the routes say 503 (the server's trouble, try again later), not
 // 400 (a request that was wrong). Still a Refused, so a caller that knows only Refused keeps working
@@ -196,6 +196,18 @@ export async function makeQuestion(
   return got.value;
 }
 
+// a mark moves the lesson's next review, as Knew it and Again on its page do: right climbs when the lesson is due or
+// new (an early right leaves it on its day, so a quiz that asks a lesson several times never pushes it out weeks), and
+// partly, wrong or I don't know start it over tomorrow
+function moveReview(db: DatabaseSync, lesson: string, verdict: Grade["verdict"], now = new Date()): void {
+  if (verdict !== "right") {
+    gradeLesson(db, lesson, "again", now);
+    return;
+  }
+  const r = db.prepare("SELECT due FROM reviews WHERE lesson = ?").get(lesson) as { due: string } | undefined;
+  if (!r || r.due <= now.toISOString()) gradeLesson(db, lesson, "good", now);
+}
+
 export async function gradeAnswer(
   db: DatabaseSync,
   settings: Settings,
@@ -231,6 +243,7 @@ export async function gradeAnswer(
     got.value.verdict,
     at,
   );
+  moveReview(db, lesson.id, got.value.verdict);
   const said = { right: "right", partly: "partly right", wrong: "not quite" }[got.value.verdict];
   record("quiz", `Quiz: ${lesson.title}`, `/learn/lesson/${encodeURIComponent(lesson.id)}`, said);
   return got.value;
@@ -293,6 +306,7 @@ export function skipQuestion(db: DatabaseSync, input: { lesson: string; question
   db.prepare(
     "INSERT INTO quiz_answers (id, lesson, question, answer, verdict, at) VALUES (?, ?, ?, ?, 'wrong', ?)",
   ).run(randomUUID(), lesson.id, input.question, "(I didn't know)", new Date().toISOString());
+  moveReview(db, lesson.id, "wrong");
 }
 
 // ---- a quiz as I take it, kept ----

@@ -163,7 +163,7 @@ export function lessonSlots(body: LessonBody): Slot[] {
   body.words.forEach((w, i) => {
     put("Words", ["words", i], `${w.w}: ${w.m}`, true, "word", { term: w.w });
   });
-  // a guide's checks are its entries' own (gathered for Practice): they change in their entry, below
+  // a guide's checks are its entries' own (gathered for the quiz): they change in their entry, below
   if (!body.blocks.length)
     body.check.forEach((c, i) => {
       put("Check: the question", ["check", i, "q"], c.q, false);
@@ -284,7 +284,7 @@ function parentOf(body: unknown, at: Slot["at"]): { box: Record<string | number,
   return { box, key: at[at.length - 1] };
 }
 
-// a guide's checks, gathered from its entries as the import gathers them (Practice asks them)
+// a guide's checks, gathered from its entries as the import gathers them (the quiz asks them)
 function gatheredChecks(blocks: Record<string, unknown>[]): { q: string; a: string }[] {
   return blocks
     .map((b) => obj(b.check))

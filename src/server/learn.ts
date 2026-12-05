@@ -36,7 +36,7 @@ import {
   skipQuiz,
   startQuiz,
 } from "../domain/learn/quiz.ts";
-import { gradeLesson, lessonStates, practiceList, stateOf } from "../domain/learn/review.ts";
+import { gradeLesson, lessonStates, stateOf } from "../domain/learn/review.ts";
 import {
   approveUpdate,
   discardUpdate,
@@ -255,16 +255,6 @@ export function mountLearn(app: Hono, db: DatabaseSync, settings: Settings) {
       } catch (e) {
         return refusing(c, e);
       }
-    },
-  );
-  // Practice: an area's due lessons, then its new ones with a check; the counts are the ones every screen shows
-  app.get(
-    "/api/learn/due",
-    zValidator("query", z.object({ area: z.enum(["learn", "interview"]).catch("learn") })),
-    (c) => {
-      const got = practiceList(db, c.req.valid("query").area, new Date());
-      const lessons = got.ids.map((id) => getLesson(db, id)).filter((l) => l !== null);
-      return c.json({ lessons, due: got.due, new: got.fresh, reread: got.reread });
     },
   );
   app.post(

@@ -325,7 +325,7 @@ test("my own lessons stay off the web; a restart marks a running update failed",
   assert.match(u?.error ?? "", /restarted while it ran/);
 });
 
-test("a guide's lines: a table row keeps its width, an entry's check changes in its entry and for Practice", () => {
+test("a guide's lines: a table row keeps its width, an entry's check changes in its entry and for the quiz", () => {
   const guide = LessonBody.parse({
     short: "How Wrenline versions are named.",
     blocks: [

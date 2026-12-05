@@ -20,6 +20,7 @@ import {
   archiveQuiz,
   deleteQuiz,
   getQuiz,
+  gradeAnswer,
   keptExplanation,
   listQuizzes,
   makeQuizQuestion,
@@ -337,4 +338,30 @@ test("archive takes a quiz off the list and keeps it; restore brings it back; de
   assert.equal(pickQuiz(db, { area: "learn", count: 1 }, new Date())[0].lesson, missed.lesson);
   assert.throws(() => archiveQuiz(db, b.id), /isn't there any more/);
   assert.throws(() => deleteQuiz(db, b.id), /isn't there any more/);
+});
+
+test("a mark moves the lesson's review: right climbs when it is due or new, anything else starts it over tomorrow", async () => {
+  const db = setup();
+  const verdicts = ["right", "right", "partly"];
+  const s = await startStandIn(() => ({
+    content: JSON.stringify({ verdict: verdicts.shift(), why: "", correct: [] }),
+  }));
+  const level = (id: string) =>
+    (db.prepare("SELECT level FROM reviews WHERE lesson = ?").get(id) as { level: number } | undefined)?.level ?? null;
+  const mark = (answer: string) =>
+    gradeAnswer(db, settings(s.url), {
+      lesson: "spout",
+      question: "What does a spout do?",
+      expected: "It pours.",
+      answer,
+    });
+  await mark("it pours"); // new: right climbs to the first step, back tomorrow
+  assert.equal(level("spout"), 1);
+  await mark("it pours"); // not due yet: an early right leaves it on its day
+  assert.equal(level("spout"), 1);
+  await mark("it tips"); // partly: it starts over
+  assert.equal(level("spout"), 0);
+  skipQuestion(db, { lesson: "lid", question: "What does a lid do?" }); // I don't know: Again
+  assert.equal(level("lid"), 0);
+  await s.close();
 });

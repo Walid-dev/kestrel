@@ -72,7 +72,7 @@ const FIGURES: {
   {
     label: "Lessons due",
     words: /up for review/i,
-    to: "/learn/practice",
+    to: "/quiz",
     tone: "cyan",
     hint: "Lessons due for review today",
   },
