@@ -162,7 +162,6 @@ const KIND: Record<string, [string, Tone]> = {
   quiz: ["Quiz", "purple"],
   letter: ["Writing", "orange"],
   news: ["News", "cyan"],
-  prices: ["Prices", "violet"],
 };
 // a kind's name as a filter, where a plural reads better; any other kind is filtered by its chip's name
 const PLURAL: Record<string, string> = {

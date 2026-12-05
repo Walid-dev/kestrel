@@ -5,6 +5,16 @@ technical; the plan and the runbook carry the detail.
 
 ## Decided
 
+- **2026-12-05 · Prices removed, to the branch `prices`.** It missed its goal: the search (oMLX's ddgs, US region)
+  never shows a country's specialist and discount shops, where an exact product costs least, and the local model
+  doesn't know them, so its best price was rarely the lowest. Prompt rules and made-up cases can't fix a search's
+  reach. By the cleanup plan ([docs/tasks/cleanup.md](tasks/cleanup.md)), an app that misses its goal is removed,
+  not patched. Gone from main: its app, page, routes, model use, prompts, shop reader, eval and styles, the list
+  engine (`src/shared/kinds.ts`, `web/src/ui/kind-list.tsx`; Prices was its last user) and the violet tone. Kept: its
+  table and rows (035), the record of its model calls, and Ask's threads on its results: no migration, nothing
+  deleted. The branch's README holds the design for a comeback: first a search for the country's best shops for that
+  kind of product, the shops taken from the results, then the product on each shop (`site:`), then the comparison.
+
 - **2026-12-04 · Prices keeps my version words.** A real run priced another version of the product I named: the model
   wrote a version word of mine as a close one, then sorted that version's offers as the product. The understand prompt
   keeps each of my words as I wrote it, never a short form, a translation or a look-alike. The sort step reads my

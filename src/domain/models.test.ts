@@ -49,7 +49,6 @@ test("the settings answer until a pick is made; the pick wins and survives a reo
       ["letter", "careful-model"],
       ["news-pick", "careful-model"], // the morning news, written while I sleep: the careful model for both steps
       ["news-write", "careful-model"],
-      ["prices", "careful-model"],
     ],
   );
 });

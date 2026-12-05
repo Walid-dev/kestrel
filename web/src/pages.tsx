@@ -27,7 +27,6 @@ const load = {
   cost: () => import("./cost.tsx"),
   design: () => import("./design.tsx"),
   research: () => import("./research.tsx"),
-  prices: () => import("./prices.tsx"),
   quiz: () => import("./quiz.tsx"),
   writing: () => import("./letters.tsx"),
   news: () => import("./news/page.tsx"),
@@ -55,7 +54,6 @@ export const Tasks = lazy(() => load.tasks().then((m) => ({ default: m.Tasks }))
 export const Cost = lazy(() => load.cost().then((m) => ({ default: m.Cost })));
 export const Design = lazy(() => load.design().then((m) => ({ default: m.Design })));
 export const Research = lazy(() => load.research().then((m) => ({ default: m.Research })));
-export const Prices = lazy(() => load.prices().then((m) => ({ default: m.Prices })));
 export const Quiz = lazy(() => load.quiz().then((m) => ({ default: m.Quiz })));
 export const QuizRun = lazy(() => load.quiz().then((m) => ({ default: m.QuizRun })));
 export const Writing = lazy(() => load.writing().then((m) => ({ default: m.Writing })));

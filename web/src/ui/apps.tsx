@@ -1,10 +1,10 @@
 // Each app's own colour and icon, set once and read everywhere: Home's rows, the tab bar and the dock (the open app's
 // icon in its colour), a page's eyebrow (PageHead's app) and the Models page's groups. No two apps share a colour;
-// Searches is green (my pick), Prices violet (the widest free hue, measured for Shopping: docs/decisions.md,
-// 2026-11-25), Cost and Models share the models' yellow, and Live has none: its colours are the status's. The accent is
-// no app's: it means act (links, the filled button), so Notes has its own lemon, a highlighter's mark on words. A colour
-// is a tone, so it follows the theme. An icon is a mark, drawn in the tone itself (a mark needs 3:1, which every tone
-// has); a word in an app's colour (an eyebrow) takes the text-safe shade (styles.css).
+// Searches is green (my pick), Cost and Models share the models' yellow, and Live has none: its colours are the
+// status's. The accent is no app's: it means act (links, the filled button), so Notes has its own lemon, a
+// highlighter's mark on words. A colour is a tone, so it follows the theme. An icon is a mark, drawn in the tone
+// itself (a mark needs 3:1, which every tone has); a word in an app's colour (an eyebrow) takes the text-safe shade
+// (styles.css).
 import type { ReactNode } from "react";
 import { cx } from "./cx.ts";
 import type { Tone } from "./pills.tsx";
@@ -32,7 +32,6 @@ export type AppName =
   | "Tasks"
   | "News"
   | "Research"
-  | "Prices"
   | "Quiz"
   | "Applications"
   | "Writing"
@@ -107,17 +106,6 @@ export const APPS: Record<AppName, { tone?: Tone; to: string; icon: ReactNode }>
       <>
         <circle cx="12" cy="12" r="8.5" />
         <path d="M3.5 12h17M12 3.5c2.4 2.3 3.6 5.1 3.6 8.5s-1.2 6.2-3.6 8.5c-2.4-2.3-3.6-5.1-3.6-8.5s1.2-6.2 3.6-8.5z" />
-      </>,
-    ),
-  },
-  // a price tag, drawn by hand on the icons' grid: its body from the corner to its point, the hole by the corner
-  Prices: {
-    tone: "violet",
-    to: "/prices",
-    icon: icon(
-      <>
-        <path d="M4 4h7.5l8.6 8.6a1.4 1.4 0 0 1 0 2l-5.5 5.5a1.4 1.4 0 0 1-2 0L4 11.5z" />
-        <circle cx="8.3" cy="8.3" r="1.4" />
       </>,
     ),
   },

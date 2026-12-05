@@ -210,7 +210,6 @@ const DOCK: Place[] = [
       "Notes",
       "Tasks",
       "Research",
-      "Prices",
       "News",
       "Quiz",
       "Applications",

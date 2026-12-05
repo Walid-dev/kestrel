@@ -185,7 +185,7 @@ Each gets its own step-by-step plan, reviewed, before it starts.
   data folder when I have them; nothing waits for them.
 - One home on several sites is one listing. Plain code finds the common scam signs to rent and the condo's risks to
   buy; a deep check on my tap makes the call, and a scam becomes Not real.
-- A third kind of listing on the kind engine (`src/shared/kinds.ts`). The sites' own alert emails come first, on my yes to a mailbox,
+- A third kind of listing on the kind engine (on the branch `prices` since 2026-12-05). The sites' own alert emails come first, on my yes to a mailbox,
   read by kestrel's own read-only reader in my data folder; pages only on my yes per site, through one gate. The build
   runs on made-up data; the real hunt waits for v1.0's own collectors and for the agent's Chrome to be kestrel's
   alone. The plan:
@@ -194,16 +194,17 @@ Each gets its own step-by-step plan, reviewed, before it starts.
 ### v1.2 and v1.3 · Shopping (removed 2026-12-03)
 
 - Built 2026-11-25 to 11-29, then removed: it read a fixed set of stores and never one a search turned up, so it
-  missed the shops that sell an exact product. The list engine it built stays for the homes hunt; the rest stays on
-  the branch `shopping` (10d8e9f), with v1.4 on top: built by another model, never merged. Its data is deleted (034
-  and 036), no copy kept. The decision: [docs/decisions.md](decisions.md), 2026-12-03.
+  missed the shops that sell an exact product. It stays on the branch `shopping` (10d8e9f), with v1.4 on top: built
+  by another model, never merged; the list engine it built went with Prices (below). Its data is deleted (034 and
+  036), no copy kept. The decision: [docs/decisions.md](decisions.md), 2026-12-03.
 
-### v1.5 · Prices (built 2026-12-03)
+### v1.5 · Prices (removed 2026-12-05)
 
-- One search for what I want to buy, in my words: kestrel searches the web, reads the shops it finds, and the model
-  compares in rounds (search, read, decide what to check next), then writes the offers with their links and prices,
-  and its notes: the best price, the best value, a step up, the alternatives worth a look. Ask on the result. The
-  plan, and what its search can't see: [docs/tasks/v1.5-prices.md](tasks/v1.5-prices.md).
+- Built 2026-12-03, removed two days later: the search never showed a country's specialist and discount shops,
+  where an exact product costs least, and the model doesn't know them, so its best price was rarely the lowest.
+  Prompt rules can't fix that. Its code, plan and evals are on the branch `prices`, with the list engine; its README
+  holds the design for a comeback: the shops first, then the product on each. Its table and rows stay in the
+  database. The decision: [docs/decisions.md](decisions.md), 2026-12-05.
 
 ## The structure
 

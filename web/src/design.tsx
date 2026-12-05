@@ -5,7 +5,6 @@
 import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import type { Drawing as D } from "../../src/shared/blocks.ts";
-import { formatMoney, type Row as KindRow, type ListKind } from "../../src/shared/kinds.ts";
 import { LiveBadge, PipBody, type Status } from "./app.tsx";
 import { type AskCard, LeftOut, SearchCard } from "./ask.tsx";
 import { Drawing } from "./drawing.tsx";
@@ -20,7 +19,6 @@ import { EmptyState } from "./ui/empty.tsx";
 import { Field } from "./ui/field.tsx";
 import { Figure, Figures } from "./ui/figures.tsx";
 import { FilterPanel, FilterRow } from "./ui/filters.tsx";
-import { KindFilters, KindList, useKind } from "./ui/kind-list.tsx";
 import { List, Row } from "./ui/list.tsx";
 import { Page, PageHead } from "./ui/page.tsx";
 import { Pills, type Tone } from "./ui/pills.tsx";
@@ -87,7 +85,6 @@ const COLOURS: { group: string; when: string; tokens: [string, string, string][]
       ["--lemon", "Notes: its word, its icon, a note's mark (--lemon-soft)", "tone-lemon, text-lemon"],
       ["--teal", "Quiz: its eyebrow, its icon", "tone-teal"],
       ["--magenta", "Writing: its eyebrow, its icon", "tone-magenta"],
-      ["--violet", "Prices: its eyebrow, its icon, its notes' labels", "tone-violet"],
     ],
   },
   {
@@ -183,7 +180,6 @@ const TONES: Tone[] = [
   "lemon",
   "teal",
   "magenta",
-  "violet",
   "muted",
 ];
 // every app with its colour, as the map has them (Home's order)
@@ -195,7 +191,6 @@ const APP_ORDER: AppName[] = [
   "Tasks",
   "News",
   "Research",
-  "Prices",
   "Quiz",
   "Applications",
   "Writing",
@@ -280,70 +275,6 @@ const DRAWINGS: D[] = [
 
 // the three states the status shows, as the badge and the pip draw them
 const STATES: Status[] = [{ kind: "asleep" }, { kind: "needs", n: 2 }, { kind: "working", n: 1 }];
-
-// KindList's made-up kind: kettles, compared on what a tester measures. Fictional brands, made-up numbers
-const KETTLES: ListKind = {
-  key: "product:kettle",
-  name: "Kettle",
-  fields: [
-    { key: "name", label: "Product", type: "text" },
-    { key: "price", label: "Price", type: "money", better: "lower" },
-    { key: "litres", label: "Holds", type: "number", unit: "L", better: "higher" },
-    { key: "boil", label: "Boils a litre", type: "number", unit: "s", better: "lower" },
-    { key: "noise", label: "Noise", type: "number", unit: "dB", better: "lower" },
-    { key: "dial", label: "Temperature dial", type: "bool" },
-  ],
-  filters: [
-    { key: "dial", label: "Temperature dial", field: "dial", how: "flag" },
-    { key: "boil", label: "Boils a litre", field: "boil", how: "atMost" },
-  ],
-  sorts: [
-    { key: "price", label: "Price", field: "price", dir: "asc" },
-    { key: "boil", label: "Boils a litre", field: "boil" },
-  ],
-  title: "name",
-  figure: "price",
-  facts: ["litres", "boil", "dial"],
-  currency: "CAD",
-};
-const KETTLE_ROWS: KindRow[] = [
-  ["Brisk K2", 8900, 1.7, 160, 58, true],
-  ["Fen Pour", 5900, 1.5, 175, 61, true],
-  ["Orla Tall", 12900, 1.8, 150, 64, true],
-  ["Nimbo Mini", 3900, 1, 190, 66, false],
-  ["Tidal Glass", 7400, 1.7, 168, null, false],
-].map(([name, price, litres, boil, noise, dial], i) => ({
-  id: `k${i}`,
-  values: { name, price, litres, boil, noise, dial } as KindRow["values"],
-  unsure: name === "Orla Tall" ? ["boil"] : [],
-}));
-
-function KindDemo() {
-  const state = useKind(KETTLES, KETTLE_ROWS, { find: (r) => String(r.values.name) });
-  return (
-    <div className="grid gap-3">
-      <KindFilters state={state} findLabel="Search the made-up kettles" />
-      <KindList
-        kind={KETTLES}
-        rows={state.shown}
-        label="Made-up kettles"
-        first={{
-          label: "Kettle",
-          cell: (r) => <span className="font-medium text-strong">{String(r.values.name)}</span>,
-        }}
-        columns={[
-          { field: "price" },
-          { field: "litres" },
-          { field: "boil" },
-          { field: "noise", wide: true },
-          { field: "dial", wide: true },
-        ]}
-        figure={(r) => <span className="money">{formatMoney(Number(r.values.price))}</span>}
-        detail={() => <p className="m-0 text-small text-muted">A made-up kettle: the page's own words fold here.</p>}
-      />
-    </div>
-  );
-}
 
 function Part({ title, when, wide, children }: { title: string; when: string; wide?: boolean; children: ReactNode }) {
   return (
@@ -1221,14 +1152,6 @@ export function Design() {
               />
             </FilterRow>
           </FilterPanel>
-        </Part>
-
-        <Part
-          title="KindList"
-          when="One list for every kind of listing (src/shared/kinds.ts): useKind holds the picks, KindFilters draws the filter card from the kind (a row per filter with each pill's count under the others, the yes-or-no ones together after All, the sorts last), KindList the rows: cards on a phone with a slot for the page's own lines, from 64rem one table with units in the heads, the best in each number column marked, — for unknown and ? for unsure in grey. A wide column shows from 80rem; narrower, it folds into the row's open part (▶)."
-          wide
-        >
-          <KindDemo />
         </Part>
 
         <Part

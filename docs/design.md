@@ -18,8 +18,7 @@ The look since 2026-11-24: small, calm and precise under a mouse, comfortable on
 - **The working colours**, the editor's neon shades: `--pink` (the wolf, needs me, Tasks), `--purple`, `--green` (ok,
   done, diff plus), `--orange` (warnings, asleep), `--yellow` (the moon), `--red` (danger), `--indigo` (News' own blue,
   between the accent and the purple: each app has its own colour), `--lemon` (Notes: a highlighter's lemon, an olive as
-  ink in light; `--lemon-soft` is a note mark's wash), `--teal` (Quiz), `--magenta` (Writing) and `--violet` (Prices: the widest free gap of hue, between the purple and the
-  magenta).
+  ink in light; `--lemon-soft` is a note mark's wash), `--teal` (Quiz) and `--magenta` (Writing).
 - **Words in a colour:** `--tone-text` is how much of a working colour small words take: 100% in dark, 70% in light
   (the rest is `--strong`), so a chip, a tinted eyebrow, `text-tone` and a colour's class (`text-red`) read 4.5:1 in
   both themes (light's tones alone read 2.9 to 4.3). Every rule that colours words reads it (Ask's failed line, the
@@ -211,18 +210,6 @@ reading width is 720.
 - `.data-table` — figures compared row by row (Cost's models and prices, the Models page's calls), in a card: names
   on the left, every figure in mono and right-aligned in its column, eyebrows for heads, rows 40 tall on hairlines; a
   count that means trouble in red, a nothing in grey.
-- `KindList`, `KindFilters` and `useKind` (`web/src/ui/kind-list.tsx`) — one list for every kind of listing (a kind is
-  data, `src/shared/kinds.ts`: its fields, filters and sorts). `useKind` holds the picks (the words, each filter's
-  pill, the sort) and gives the rows that pass, in order. `KindFilters` is the filter card drawn from the kind: a row
-  per filter, each pill with how many rows it would leave under the others, the yes-or-no filters together in one row
-  after All, the sorts last; a row with nothing to choose stays out. `KindList` draws the rows: on a phone a `Card`
-  each (the kind's title and figure, the page's `meta` and `lines`, the kind's facts with each value bold in mono and
-  its unit after it); from 64rem one `.data-table` in a card, its first column the page's (a name, what goes under
-  it), then the columns it names (a column of words reads from the left in the words' font, numbers right in mono; one
-  the kind has no field for says `words`), each unit in its head and none in the cells, the best value of a number
-  column marked by a dot in the money scale's great, "—" for an unknown and "?" for an unsure value, both grey. A
-  `wide` column shows from 80rem; narrower, it folds with the page's `detail` into the row's open part, the ▶ at the
-  row's end. The homes hunt plan builds on it.
 - `SectionHead` (`web/src/ui/section.tsx`) — every section's heading: `title` on the section step, `count` in small
   muted mono beside it, `tone` a dot before it when the colour means something (News' sections, a lesson's state),
   `hint` one quiet line under it, `id` for the section's `aria-labelledby`. Never the count in the section's colour,
@@ -256,7 +243,7 @@ reading width is 720.
   `AppIcon` (the icon in its colour, a mark). Home's rows, the tab bar and the dock, PageHead's `app` and the Models
   page's groups (their eyebrows; Ask's group purple, as Ask's mark) read it. Searches green, Chat cyan, Learn purple,
   Notes lemon (a highlighter's: its hue the middle of the widest gap the others leave; the accent is no app's), Tasks
-  pink, News indigo, Research yellow, Prices violet, Quiz teal, Applications orange, Writing magenta, Interview prep
+  pink, News indigo, Research yellow, Quiz teal, Applications orange, Writing magenta, Interview prep
   good; Cost and Models the models' yellow; Live none.
 - `EmptyState` (`web/src/ui/empty.tsx`) — nothing here yet, in one voice, plain text in the flow (no box): `title`,
   `line`, `action`, `detail`. A page whose item is gone says so with it (Notes' reader, a lesson, a quiz, a research

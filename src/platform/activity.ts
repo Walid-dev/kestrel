@@ -18,8 +18,7 @@ export type Kind =
   | "research"
   | "quiz"
   | "letter"
-  | "news"
-  | "prices";
+  | "news";
 export type Activity = {
   id: string;
   kind: Kind;

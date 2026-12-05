@@ -25,7 +25,6 @@ import {
   NotesPrint,
   NotesSet,
   PageFrame,
-  Prices,
   prefetchPages,
   Quiz,
   QuizRun,
@@ -71,7 +70,6 @@ if (rootEl)
                 <Route path="design" element={<Design />} />
                 <Route path="chats" element={<Chats />} />
                 <Route path="research" element={<Research />} />
-                <Route path="prices" element={<Prices />} />
                 <Route path="news" element={<News />} />
                 <Route path="news/days" element={<NewsDays />} />
                 <Route path="quiz" element={<Quiz />} />
