@@ -1,5 +1,17 @@
 # kestrel
 
+> **This branch keeps Practice.** On 2026-12-05 Practice was removed from `main` (ef88685). This branch is `main` as
+> it was just before (f65b10b), with Practice as it last ran: Learn's walk through the lessons due for review, one at
+> a time. It shows a lesson's question; I answer in my head, see the real answer, then tap Knew it or Again, which
+> sets when the lesson comes back (1, 1, 3, 7, 16, then 35 days). Nothing here is deployed.
+>
+> Why it went: Quiz drills the same lessons, and the model marks my answer in my words. On `main` a Quiz mark moves
+> the lesson's next review instead: right counts as Knew it when the lesson is due or new, anything else as Again.
+>
+> To bring it back: its page (`web/src/learn/practice.tsx`), its route and due list (`/api/learn/due`,
+> `practiceList` in `src/domain/learn/review.ts`) and their tests. It has no data of its own: the reviews it moved
+> are the ones `main` keeps.
+
 My personal app: one Node process on my computer, opened on my phone and on the computer over my private network.
 It replaces my local AI setup one part at a time, starting with **Notes**: a document from my folders or an upload,
 my notes on its words, and the changes the computer's own model proposes — every change shown, placed by code and
