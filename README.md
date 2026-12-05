@@ -1,5 +1,35 @@
 # kestrel
 
+> **This branch keeps Prices.** On 2026-12-05 Prices was removed from `main` (e76ded0). This branch is `main` as it
+> was just before (6e35524), with Prices as it last ran live (v1.5): [its plan](docs/tasks/v1.5-prices.md) and its
+> live evals ([2026-12-03](docs/eval/2026-12-03-prices.md), [2026-12-04](docs/eval/2026-12-04-prices.md)). Nothing
+> here is deployed.
+>
+> Where it fell short: it searched for the product itself, and the search (oMLX's ddgs, as a US user, no Google)
+> never showed my country's specialist and discount shops, where an exact product costs least. The model doesn't
+> know those shops either: asked, it named chains and shops that don't exist. So its best price came from the big
+> chains. A real run also priced another version of the product I named, and its fix (PRICES_VERSION 3) wrote that
+> case's version words into the prompts: the kind of fix `main`'s cleanup plan (`docs/tasks/cleanup.md`) stops.
+>
+> How it should work if it comes back (2026-12-05):
+>
+> 1. **The product, confirmed.** It says which product it understood (its full name, its version, its size), and
+>    asks me only when my words could mean more than one.
+> 2. **The shops first.** The first searches look for shops, not for the product: the best sites in my country for
+>    this kind of product, the specialists and the discount shops as well as the big chains. The shops come from the
+>    results' pages, never from the model's memory.
+> 3. **Then the product on each shop.** One `site:` search per shop (in the 2026-12-04 test it found a shop's product
+>    pages at once), and the reader takes each page's own price.
+> 4. **Then the comparison,** as before: the offers, the best price and the notes.
+>
+> One limit stays: a shop that turns the reader away (one of the two discount shops tried answered 403) stays a
+> link. Built again under the cleanup's rules: no product or shop named in a prompt, and a few varied cases chosen
+> before building, run live.
+>
+> To bring it back: `main` kept its table (`prices`, migration 035) and its rows, the record of its model calls and
+> Ask's threads on its results, so a return needs no migration. The list engine (`src/shared/kinds.ts`,
+> `web/src/ui/kind-list.tsx`) and the violet tone are here too.
+
 My personal app: one Node process on my computer, opened on my phone and on the computer over my private network.
 It replaces my local AI setup one part at a time, starting with **Notes**: a document from my folders or an upload,
 my notes on its words, and the changes the computer's own model proposes — every change shown, placed by code and
