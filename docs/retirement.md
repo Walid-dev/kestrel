@@ -16,7 +16,7 @@ I stop each part when its new home has carried it for two quiet weeks.
 | The interview packs and the helper | Interview prep: answer-packs (186), the work lessons, the helper (local Parakeet)                                         | Use the helper here; the old one stays until unused                                    |
 | Demo notes                         | Learn or Interview prep: a demo script is a lesson                                                                        | Write new ones as lessons; the old page stays until unused                             |
 | The apply flow's letters           | Writing: letters, form answers and any text, written and checked the way an application does it                           | The applications keep writing their own until the apply cutover                        |
-| The Hub's Tasks                    | Tasks: the screen and the agent commands (45 carried)                                                                     | Agents post to kestrel once their instructions point here                              |
+| The Hub's Tasks                    | Tasks: the screen and the agent commands (45 carried)                                                                     | Agents post here since 2026-12-05; the final import, then two quiet weeks              |
 | Live                               | Live: the header's dot, what runs now step by step (the old Live's application chats and searches too), the last 24 hours | kestrel reads dsh's chats itself at the apply cutover                                  |
 | Cost                               | Cost: oMLX's count, the cloud at my prices, the electricity, the 30 days                                                  | Done — prices.json now lives in kestrel's data folder                                  |
 | The Hub's link to my chats (dsh)   | Chat: dsh's chats page inside kestrel, in kestrel's look                                                                  | Done; opened on its own, the page keeps the old app menu                               |
@@ -45,5 +45,8 @@ at a time.
   here). Then kestrel takes it back as v1.0 plans: first its own browser handling, Facebook's pacing and its own
   collectors; then three days Quiet beside the old one; then On here, the old one Paused, and its two quiet weeks
   start. The plan: [docs/tasks/v1.0-searches-own.md](tasks/v1.0-searches-own.md).
+- The tasks' final import, in the live checkout: `KESTREL_DATA_DIR=<the data folder> node scripts/import-tasks.ts
+  --from <the old tasks file>`, dry first, then with `--write`. It adds what the old list got since the carry and
+  closes what it closed; it never reopens or rewords a task here. The old Hub's Tasks then stops after two quiet weeks.
 - The ear: oMLX's parakeet files fail to load ("not supported for stt") — reload the model, then check Live by hand.
 - Naming Notes' real folders (uploads already work).

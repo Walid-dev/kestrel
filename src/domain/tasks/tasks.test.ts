@@ -34,7 +34,7 @@ test("a task lives open, closes with its note, and reopens without losing the wo
   assert.equal(back.text, "paint the fence");
 });
 
-test("the old Hub's file lands once: a rerun updates, junk is skipped by name, other keys ignored", () => {
+test("the old Hub's file lands: a rerun adds what's new and closes what it closed, never reopening or rewording", () => {
   const db = setup();
   const OLD = {
     "task:aa": { text: "feed the bees", for: "me", at: "2026-11-01T08:00:00Z", done: false },
@@ -46,10 +46,21 @@ test("the old Hub's file lands once: a rerun updates, junk is skipped by name, o
   assert.equal(first.landed, 2);
   assert.equal(first.skipped.length, 1);
   assert.equal(listTasks(db).length, 2);
-  const again = importOldTasks(db, { ...OLD, "task:aa": { ...OLD["task:aa"], done: true } });
-  assert.equal(again.landed, 2);
-  assert.equal(listTasks(db).length, 2); // never doubled
-  assert.equal(listTasks(db, "done").length, 2); // the old file stayed the authority for done
+  // here "feed the bees" gets new words; there it is done, "mend the fence" open again, and a task is new
+  editTask(db, "task:aa", { text: "feed the bees at dawn" });
+  const again = importOldTasks(db, {
+    ...OLD,
+    "task:aa": { ...OLD["task:aa"], done: true },
+    "task:bb": { ...OLD["task:bb"], done: false },
+    "task:ee": { text: "paint the hive", at: "2026-12-01T08:00:00Z", done: false },
+  });
+  assert.equal(again.landed, 3);
+  const byId = new Map(listTasks(db).map((t) => [t.id, t]));
+  assert.equal(byId.size, 3); // never doubled
+  assert.equal(byId.get("task:aa")?.text, "feed the bees at dawn"); // my words stay
+  assert.equal(byId.get("task:aa")?.done, true); // closed there, closed here
+  assert.equal(byId.get("task:bb")?.done, true); // never reopened by the old file
+  assert.equal(byId.get("task:ee")?.text, "paint the hive");
 });
 
 test("my own tick needs no note; words and whom it is for change in place; a delete removes it", () => {

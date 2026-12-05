@@ -95,15 +95,16 @@ export function reopenTask(db: DatabaseSync, id: string): Task {
   return row(db.prepare("SELECT * FROM tasks WHERE id = ?").get(id) as Record<string, unknown>);
 }
 
-// The one-time carry from the old Hub's tasks file: { "task:<id>": { text, for, at, done } }. Ids are kept, so a
-// rerun updates rather than doubles; the old file stays the authority for done until its retirement.
+// The carry from the old Hub's tasks file: { "task:<id>": { text, for, at, done } }. Ids are kept, so a rerun adds only
+// what kestrel hasn't got, and a task the old file marks done closes here too. Nothing here is reopened or reworded:
+// kestrel's list is the one the agents use (2026-12-05).
 export function importOldTasks(db: DatabaseSync, old: unknown): { landed: number; skipped: string[] } {
   const skipped: string[] = [];
   let landed = 0;
   if (old === null || typeof old !== "object") return { landed, skipped: ["the tasks file is not an object"] };
   const put = db.prepare(
     `INSERT INTO tasks (id, text, who, done, note, added, closed) VALUES (?, ?, ?, ?, '', ?, NULL)
-     ON CONFLICT (id) DO UPDATE SET text = excluded.text, who = excluded.who, done = excluded.done`,
+     ON CONFLICT (id) DO UPDATE SET done = MAX(tasks.done, excluded.done)`,
   );
   for (const [key, value] of Object.entries(old)) {
     if (!key.startsWith("task:")) continue;

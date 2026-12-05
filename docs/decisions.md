@@ -5,6 +5,12 @@ technical; the plan and the runbook carry the detail.
 
 ## Decided
 
+- **2026-12-05 · One task list: kestrel's.** The agents' instructions point to kestrel's task commands (task-list,
+  task-add, task-close, task-reopen) instead of the old Hub's list, so a task an agent adds shows in kestrel. The old
+  list's tasks come over once more by the import, run at the Mac: a rerun now adds only what kestrel hasn't got and
+  closes what the old file closed, and never reopens or rewords a task here (it used to copy the old file's words and
+  done over kestrel's). The old Hub's Tasks stops after two quiet weeks.
+
 - **2026-12-05 · Practice removed, to the branch `practice`; Quiz moves the review.** Practice and Quiz drilled the
   same lessons; Quiz marks my answer in my words. A Quiz mark now moves the lesson's next review: right counts as Knew
   it when the lesson is due or new (an early right leaves it on its day, so a quiz that asks one lesson several times

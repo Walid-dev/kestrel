@@ -160,6 +160,6 @@ Each step is one commit: the check passes, I give the GO, then it deploys.
    list carried the old one over once (45 tasks) and has its own commands for agents (task-add, task-close, and the
    rest), but no agent uses them yet. A task an agent adds today lands in the old list only.
 
-   My read: one list, kestrel's. The agents' instructions point to kestrel's commands; the tasks added to the old
+   Decided and done 2026-12-05: one list, kestrel's. The agents' instructions point to kestrel's commands; the tasks added to the old
    list since the carry come over once (the import updates by id, never doubles); the old Hub's Tasks stops after
    two quiet weeks, as the retirement map says.
