@@ -5,12 +5,24 @@
 // refuse a model my settings don't list and a request too long for the model. This module may not touch the database
 // or the domain (scripts/boundaries.ts); the domain records calls itself.
 import type { z } from "zod";
+import { STOPPED } from "../shared/stopped.ts";
 
-export type ModelSettings = { url: string; careful: string; fast: string; contextChars: number };
+// signal: the work's stop switch (platform/activity.ts). Stop on Live or on the work's page flips it, and every request
+// made with these settings ends at once: oMLX ends an answer when its caller hangs up, so the model is free again
+export type ModelSettings = { url: string; careful: string; fast: string; contextChars: number; signal?: AbortSignal };
 // out-of-room: the answer's whole room went on thinking (the stream stopped for its length with nothing to show);
 // refusal: it ended with nothing to show for another reason; broke: the door sent an error in the stream (oMLX does that
-// once it has answered 200, for a prompt too big for the memory left or a generation that failed)
-export type Outcome = "unlisted" | "too-long" | "down" | "timeout" | "refusal" | "out-of-room" | "shape" | "broke";
+// once it has answered 200, for a prompt too big for the memory left or a generation that failed); stopped: I pressed Stop
+export type Outcome =
+  | "unlisted"
+  | "too-long"
+  | "down"
+  | "timeout"
+  | "refusal"
+  | "out-of-room"
+  | "shape"
+  | "broke"
+  | "stopped";
 export type ModelAnswer<T> =
   | { ok: true; value: T; ms: number; model: string; tokensIn: number | null; tokensOut: number | null }
   | { ok: false; why: Outcome; detail: string; ms: number; model: string };
@@ -28,6 +40,7 @@ const SAID: Record<Outcome, (again: string) => string> = {
   broke: (again) => `The computer's model stopped with an error. ${again}.`,
   "too-long": () => "That is more than the model can read at once.",
   unlisted: () => "The model picked for this isn't one kestrel's settings list: pick another on the Models page.",
+  stopped: () => STOPPED,
 };
 export const failureWords = (why: Outcome, again = "Try again"): string => SAID[why](again);
 
@@ -75,12 +88,19 @@ async function stream(settings: ModelSettings, chat: Chat, onText?: (soFar: stri
     return fail("too-long", `${chars} characters; the limit is ${settings.contextChars}`);
   const maxTokens = chat.maxTokens ?? 4000;
   const limit = chat.timeoutMs ?? timeLimit(chars, maxTokens);
+  if (settings.signal?.aborted) return fail("stopped", "stopped before it reached the door");
+  // the request ends at its time limit or when I press Stop, whichever comes first; either way the door hears it hang up
+  const signal = settings.signal
+    ? AbortSignal.any([AbortSignal.timeout(limit), settings.signal])
+    : AbortSignal.timeout(limit);
+  const why = (e: unknown): Outcome =>
+    settings.signal?.aborted ? "stopped" : (e as Error).name === "TimeoutError" ? "timeout" : "down";
   let res: Response;
   try {
     res = await fetch(`${settings.url}/chat/completions`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      signal: AbortSignal.timeout(limit),
+      signal,
       body: JSON.stringify({
         model: chat.model,
         stream: true,
@@ -92,7 +112,7 @@ async function stream(settings: ModelSettings, chat: Chat, onText?: (soFar: stri
       }),
     });
   } catch (e) {
-    return fail((e as Error).name === "TimeoutError" ? "timeout" : "down", (e as Error).message);
+    return fail(why(e), (e as Error).message);
   }
   if (!res.ok || !res.body) return fail("down", `the model door answered ${res.status}`);
   let text = "";
@@ -140,7 +160,7 @@ async function stream(settings: ModelSettings, chat: Chat, onText?: (soFar: stri
       }
     }
   } catch (e) {
-    return fail((e as Error).name === "TimeoutError" ? "timeout" : "down", (e as Error).message);
+    return fail(why(e), (e as Error).message);
   }
   if (broke) return fail("broke", `the door's error in the stream, after ${text.length} characters: ${broke}`);
   return { ok: true, text, finish, tokensIn, tokensOut };

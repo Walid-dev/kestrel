@@ -11,6 +11,7 @@ import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import { Hono } from "hono";
 import { migrate } from "../db/migrate.ts";
+import { begin, finished } from "../platform/activity.ts";
 import { mountLive, oldRound } from "./live.ts";
 
 const CHAT = "session-0123abcd-0000-4000-8000-000000000001";
@@ -60,6 +61,59 @@ test("Stop, Stop all and Pause reach the old setup in order; a bad chat id is re
     assert.match(live.at, /^\d{4}-/); // the page's own time, not the cache's
 
     assert.deepEqual(await (await post("/api/live/pause", { paused: false })).json(), { paused: false });
+  } finally {
+    old.close();
+  }
+});
+
+test("Stop reaches kestrel's own work at once; the nightly copy has none; the old setup's search goes to its server", async () => {
+  const asked: string[] = [];
+  const old = createServer((req, res) => {
+    req.resume();
+    req.on("end", () => {
+      res.setHeader("content-type", "application/json");
+      if (req.method === "GET") return res.end(JSON.stringify({ chats: [] }));
+      asked.push(String(req.url));
+      res.writeHead(202).end(JSON.stringify({ stopping: true }));
+    });
+  });
+  await new Promise<void>((ok) => old.listen(0, "127.0.0.1", ok));
+  try {
+    const base = mkdtempSync(join(tmpdir(), "kestrel-livestop-"));
+    const db = new DatabaseSync(join(base, "t.db"));
+    migrate(db, join(base, "t.db"));
+    const app = new Hono();
+    mountLive(app, db, `http://127.0.0.1:${(old.address() as AddressInfo).port}/api/live`);
+    const stop = (work: string) =>
+      app.request("/api/live/stop", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ work }),
+      });
+    const work = begin("research", "Research: a made-up question", "/research", { id: "made-up-research" });
+    const copy = begin("backup", "The nightly copy of the database", "", { stoppable: false });
+    const now = (await (await app.request("/api/live")).json()) as { now: { id: string; stoppable: boolean }[] };
+    assert.deepEqual(
+      now.now.map((a) => [a.id, a.stoppable]),
+      [
+        ["made-up-research", true],
+        [copy.id, false],
+      ],
+    );
+
+    assert.deepEqual(await (await stop("made-up-research")).json(), { stopped: true });
+    assert.ok(work.signal.aborted, "its model and web calls end at once");
+    work.end("failed", "the web search found nothing");
+    assert.deepEqual([finished()[0]?.outcome, finished()[0]?.note], ["stopped", "you pressed Stop"]);
+    assert.equal((await stop("made-up-research")).status, 409); // ended: nothing to stop
+
+    assert.equal((await stop(copy.id)).status, 409);
+    assert.ok(!copy.signal.aborted, "the copy is never left half made");
+    copy.end("done");
+
+    assert.equal((await stop("old-setup-search")).status, 202);
+    assert.deepEqual(asked, ["/api/stop"]);
+    assert.equal((await stop("../etc")).status, 400);
   } finally {
     old.close();
   }

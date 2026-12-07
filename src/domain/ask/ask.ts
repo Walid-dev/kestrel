@@ -14,6 +14,7 @@ import { chatModel, failureWords, type Turn } from "../../ai/client.ts";
 import { begin } from "../../platform/activity.ts";
 import type { Settings } from "../../platform/config.ts";
 import { plainWords } from "../../platform/plain.ts";
+import { STOPPED } from "../../shared/stopped.ts";
 import { recordCall } from "../calls.ts";
 import { lessonPage, lessonTools, quizTools } from "../learn/ask.ts";
 import { quizPage } from "../learn/quiz.ts";
@@ -335,7 +336,7 @@ async function write(
   page: AskPage,
   go: (live: ReturnType<typeof begin>) => Promise<void>,
 ): Promise<void> {
-  const live = begin("model", `Ask: ${page.title}`.slice(0, 120), page.link);
+  const live = begin("model", `Ask: ${page.title}`.slice(0, 120), page.link, { id });
   try {
     await go(live);
   } catch (e) {
@@ -344,7 +345,7 @@ async function write(
     try {
       db.prepare(
         "UPDATE ask_messages SET state = 'failed', error = ?, paused = '' WHERE id = ? AND state = 'writing'",
-      ).run("Something went wrong while it answered. Ask again.", id);
+      ).run(live.stopped ? STOPPED : "Something went wrong while it answered. Ask again.", id);
     } catch {
       // the database closed under it: nothing left to tell
     }
@@ -383,7 +384,10 @@ async function answer(
   const limit = settings.models.contextChars;
   const grow = db.prepare("UPDATE ask_messages SET text = ? WHERE id = ? AND state = 'writing'");
   const keep = db.prepare("UPDATE ask_messages SET cards = ?, sources = ? WHERE id = ? AND state = 'writing'");
-  const models = { ...settings.models, careful: row.model, fast: row.model };
+  // the answer's stop switch on the door: Stop ends the model's answer and the looks' searches and reads at once
+  const door = { ...settings.models, signal: live.signal };
+  const models = { ...door, careful: row.model, fast: row.model };
+  const looking = { ...settings, models: door };
   const allowed = new Set<string>([...(helper.find ? ["find"] : []), "read", "web", "page"]);
   const tidy = (w: string) => (helper.tidy ? helper.tidy(db, row.ref, w) : w);
   let last = 0;
@@ -434,7 +438,7 @@ async function answer(
           found.push(readLook(db, l.args, mode));
         } else if (l.tool === "page") {
           live.step(DOING.page);
-          found.push(await pageLook(settings, l.args, mode, work.known, work.sources));
+          found.push(await pageLook(looking, l.args, mode, work.known, work.sources));
         } else {
           // the words as they will go: only what draws (queryOf)
           const q = queryOf(l.args);
@@ -454,7 +458,7 @@ async function answer(
             };
             work.cards.push(card);
             keep.run(json(work.cards), json(work.sources), row.id); // the page shows it searching
-            const s = await searchLook(settings, q, work.known, work.sources);
+            const s = await searchLook(looking, q, work.known, work.sources);
             card.state = s.state;
             card.result = s.result;
             found.push(s.text);
@@ -553,7 +557,8 @@ export function searchOn(
     const found = [...work.found];
     if (input.go) {
       live.step(DOING.web);
-      const s = await searchLook(settings, work.query, work.known, work.sources);
+      const door = { ...settings.models, signal: live.signal }; // the answer's stop switch reaches its search too
+      const s = await searchLook({ ...settings, models: door }, work.query, work.known, work.sources);
       card.state = s.state;
       card.result = s.result;
       found.push(s.text);

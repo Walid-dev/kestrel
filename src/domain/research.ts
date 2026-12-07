@@ -14,6 +14,7 @@ import { fetchPage, searchWeb } from "../ai/web.ts";
 import { begin } from "../platform/activity.ts";
 import type { Settings } from "../platform/config.ts";
 import { aboutFile, dataDir } from "../platform/paths.ts";
+import { STOPPED } from "../shared/stopped.ts";
 import { recordCall } from "./calls.ts";
 import { modelFor } from "./models.ts";
 import { Refused } from "./notes/documents.ts";
@@ -123,10 +124,11 @@ export function againResearch(db: DatabaseSync, settings: Settings, id: string):
   return start(db, settings, r.question, r.level, r.answers);
 }
 
-// the newest answer to each question asked word for word (News' Look deeper asks a story's headline): its id, or null
+// the newest answer to each question asked word for word (News' Look deeper asks a story's headline): its id, or null.
+// One I stopped doesn't count: its story offers Look deeper again
 export function newestAnswers(db: DatabaseSync, questions: string[]): (string | null)[] {
-  const newest = db.prepare("SELECT id FROM research WHERE question = ? ORDER BY started DESC LIMIT 1");
-  return questions.map((q) => (newest.get(q.trim()) as { id: string } | undefined)?.id ?? null);
+  const newest = db.prepare("SELECT id FROM research WHERE question = ? AND error <> ? ORDER BY started DESC LIMIT 1");
+  return questions.map((q) => (newest.get(q.trim(), STOPPED) as { id: string } | undefined)?.id ?? null);
 }
 
 function start(db: DatabaseSync, settings: Settings, asked: string, level: Level, answers: string): string {
@@ -139,17 +141,19 @@ function start(db: DatabaseSync, settings: Settings, asked: string, level: Level
     "INSERT INTO research (id, question, level, state, step, started, answers) VALUES (?, ?, ?, 'running', ?, ?, ?)",
   ).run(id, question, level, "Starting", new Date().toISOString(), answers);
   busy = true;
-  const live = begin("research", `Research: ${question}`.slice(0, 120), `/research?open=${id}`);
+  const live = begin("research", `Research: ${question}`.slice(0, 120), `/research?open=${id}`, { id });
   const step = (s: string) => {
     db.prepare("UPDATE research SET step = ? WHERE id = ?").run(s, id);
     live.step(s);
   };
   const finish = (state: "done" | "failed", report: Kept | null, error = "") => {
+    // one I stopped keeps no half answer, whatever its last step brought back: it says it was stopped
+    const stopped = live.stopped;
     db.prepare("UPDATE research SET state = ?, step = '', finished = ?, report = ?, error = ? WHERE id = ?").run(
-      state,
+      stopped ? "failed" : state,
       new Date().toISOString(),
-      report ? JSON.stringify(report) : null,
-      error,
+      report && !stopped ? JSON.stringify(report) : null,
+      stopped ? STOPPED : error,
       id,
     );
     live.end(state, error);
@@ -157,7 +161,9 @@ function start(db: DatabaseSync, settings: Settings, asked: string, level: Level
   void (async () => {
     try {
       const model = modelFor(db, settings, "research");
-      const effective = { ...settings.models, careful: model, fast: model };
+      // the door with the research's stop switch: Stop ends its searches, its reads and the model's answer at once
+      const door = { ...settings.models, signal: live.signal };
+      const effective = { ...door, careful: model, fast: model };
       const plan = LEVELS[level];
       let queries = [question];
       if (level === "deep") {
@@ -172,8 +178,8 @@ function start(db: DatabaseSync, settings: Settings, asked: string, level: Level
       }
       // a few more pages than needed are opened at once; the first that read well, in the order found, are kept
       const { hits, pages } = await gatherPages(queries, {
-        search: (q) => searchWeb(settings.models, q),
-        read: (h) => fetchPage(settings.models, h.url, plan.chars),
+        search: (q) => searchWeb(door, q),
+        read: (h) => fetchPage(door, h.url, plan.chars),
         pages: plan.pages,
         perSearch: plan.perSearch,
         onSearch: (n) => step(n > 1 ? `Searching the web: ${n} searches` : "Searching the web"),
@@ -181,6 +187,7 @@ function start(db: DatabaseSync, settings: Settings, asked: string, level: Level
       });
       if (!hits.length)
         return finish("failed", null, "the web search found nothing: is the model door's web search up?");
+      if (live.stopped) return finish("failed", null); // stopped while it read: no answer to write
       step("Writing the answer");
       const got = await callModel(
         effective,

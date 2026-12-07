@@ -77,6 +77,7 @@ async function runSearchNow(db: DatabaseSync, spec: Spec, now: Date, place: () =
     maxBytes: spec.limits.maxBytes,
     cwd: dirname(script),
     env: spec.env,
+    signal: live.signal,
     onLine: (l) => {
       const n = countOf(l);
       if (n === null || (count !== null && n <= count)) return;

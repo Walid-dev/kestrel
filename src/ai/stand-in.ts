@@ -23,13 +23,19 @@ export type StandInBody = {
   url?: string;
 };
 
+// hungUp: the requests whose caller left before the answer ended (a Stop): the real door ends its answer then
 export function startStandIn(plan: (body: StandInBody, path: string) => StandInPlan): Promise<{
   url: string;
   calls: () => number;
+  hungUp: () => number;
   close: () => Promise<void>;
 }> {
   let calls = 0;
+  let hungUp = 0;
   const server: Server = createServer((req, res) => {
+    res.on("close", () => {
+      if (!res.writableEnded) hungUp++;
+    });
     let raw = "";
     req.on("data", (c) => {
       raw += c;
@@ -38,6 +44,7 @@ export function startStandIn(plan: (body: StandInBody, path: string) => StandInP
       calls++;
       const p = plan(JSON.parse(raw), req.url ?? "");
       setTimeout(() => {
+        if (res.destroyed) return; // the caller left while it waited: nothing to answer
         if (p.json !== undefined) {
           res.writeHead(p.status ?? 200, { "content-type": "application/json" }).end(JSON.stringify(p.json));
           return;
@@ -61,7 +68,7 @@ export function startStandIn(plan: (body: StandInBody, path: string) => StandInP
           });
         res.write("data: [DONE]\n\n");
         res.end();
-      }, p.delayMs ?? 0);
+      }, p.delayMs ?? 0).unref(); // a caller that left never keeps the tests waiting on its answer
     });
   });
   return new Promise((resolve) => {
@@ -70,6 +77,7 @@ export function startStandIn(plan: (body: StandInBody, path: string) => StandInP
       resolve({
         url: `http://127.0.0.1:${address.port}/v1`,
         calls: () => calls,
+        hungUp: () => hungUp,
         close: () => new Promise((done) => server.close(() => done())),
       });
     });

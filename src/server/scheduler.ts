@@ -109,7 +109,8 @@ async function tickNow(db: DatabaseSync, dirs: SchedulerDirs, now: Date): Promis
       let found = 0;
       let kept = 0;
       let problem = "";
-      const live = begin("mirror", "The mirror from the old setup", "/searches");
+      // the mirror and the copy write in seconds and keep no Stop: neither is ever left half done
+      const live = begin("mirror", "The mirror from the old setup", "/searches", { stoppable: false });
       try {
         live.step("Reading the old database");
         const counts = importV1(db, mirror.from, true, {
@@ -136,7 +137,7 @@ async function tickNow(db: DatabaseSync, dirs: SchedulerDirs, now: Date): Promis
   }
   const failedAt = copyFailed.get(dirs.backupsDir) ?? Number.NEGATIVE_INFINITY;
   if (backupDue(dirs.backupsDir, now) && now.getTime() - failedAt >= RETRY_COPY_MS) {
-    const copy = begin("backup", "The nightly copy of the database");
+    const copy = begin("backup", "The nightly copy of the database", "", { stoppable: false });
     try {
       mkdirSync(dirs.backupsDir, { recursive: true });
       // named to the minute: a copy is due 20 hours after the last, so two can fall on one date, and SQLite refuses

@@ -13,6 +13,7 @@ import { migrate } from "../../db/migrate.ts";
 import { finished } from "../../platform/activity.ts";
 import { MODEL_DEFAULTS, NewsSettings, Settings } from "../../platform/config.ts";
 import type { NewsBrief } from "../../shared/news.ts";
+import { STOPPED } from "../../shared/stopped.ts";
 import {
   briefDue,
   itemsWindow,
@@ -316,7 +317,7 @@ test("the model's words lose every address, and keep their sentence's stop", () 
   assert.equal(clean("Claude.ai and Node.js stay, as names."), "Claude.ai and Node.js stay, as names.");
 });
 
-test("due once a morning from its time (08:00 unless set), caught up on waking, never before it or past noon", () => {
+test("due once a morning from its time (08:00 unless set), caught up on waking, never before it or past noon; one I stopped waits for me", () => {
   const db = memory();
   const n = NewsSettings.parse({});
   assert.equal(n.time, "08:00");
@@ -341,6 +342,11 @@ test("due once a morning from its time (08:00 unless set), caught up on waking, 
   assert.equal(briefDue(db, n, at(26, 8, 16)), true);
   failed.run("f2", at(26, 8, 16).toISOString());
   assert.equal(briefDue(db, n, at(26, 9)), false);
+  // a morning I stopped isn't started again by itself: Make it now writes it
+  db.prepare(
+    "INSERT INTO news_briefs (id, day, state, started, error) VALUES ('s1', '2026-11-27', 'failed', ?, ?)",
+  ).run(at(27, 8, 1).toISOString(), STOPPED);
+  assert.equal(briefDue(db, n, at(27, 8, 30)), false);
   // a time in settings.json wins over the default
   assert.equal(briefDue(memory(), NewsSettings.parse({ time: "06:30" }), at(27, 6, 30)), true);
 });

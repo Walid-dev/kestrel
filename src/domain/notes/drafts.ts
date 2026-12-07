@@ -7,7 +7,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { changesPrompt, PROMPT_VERSION } from "../../ai/changes/prompt.ts";
 import { Answer, type Change } from "../../ai/changes/shape.ts";
 import { callModel, failureWords } from "../../ai/client.ts";
-import { begin } from "../../platform/activity.ts";
+import { begin, stopWork } from "../../platform/activity.ts";
 import type { Settings } from "../../platform/config.ts";
 import type { DocumentFull } from "../../shared/notes.ts";
 import { recordCall } from "../calls.ts";
@@ -108,7 +108,9 @@ export function draftFor(db: DatabaseSync, documentId: string): DraftView | null
   return null;
 }
 
+// a draft being made is stopped first: the model stops writing it, not only the page waiting for it
 export function discardDraft(db: DatabaseSync, id: string): void {
+  stopWork(id);
   db.prepare("DELETE FROM drafts WHERE id = ?").run(id);
 }
 
@@ -177,6 +179,7 @@ export function startDraft(
       "model",
       `Notes: changes for ${documents.map((d) => d.name).join(", ")}`.slice(0, 120),
       "/notes",
+      { id },
     );
     live.step(`${model} reads ${notes.length} note${notes.length === 1 ? "" : "s"}`);
     // the answer's first words end the reading; its changes are counted as they come (twice a second at most: the
@@ -191,7 +194,12 @@ export function startDraft(
       counted = Date.now();
       here.written = soFar.match(/"find"\s*:/g)?.length ?? 0;
     };
-    const got = await callModel(effective, { model, system, prompt, thinking: true, maxTokens: 8000, onText }, Answer);
+    const got = await callModel(
+      // the draft's stop switch: Stop on Live, or Notes' own Stop (discard), ends the model's answer at once
+      { ...effective, signal: live.signal },
+      { model, system, prompt, thinking: true, maxTokens: 8000, onText },
+      Answer,
+    );
     here.step = "placing";
     live.end(got.ok ? "done" : "failed", got.ok ? "" : failureWords(got.why, "Ask for the changes again"));
     recordCall(db, `changes:v${PROMPT_VERSION}`, got);

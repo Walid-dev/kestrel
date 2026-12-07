@@ -31,6 +31,24 @@ const settings = (url: string, contextChars = 100_000): Settings => ({
   links: [],
 });
 
+test("Notes' Stop ends the model's work, not only the page's wait", async () => {
+  const db = setup();
+  const doc = addUpload(db, "a.md", "Alpha beta gamma.");
+  addNote(db, doc.id, { text: "shorter", quote: "" });
+  const s = await startStandIn(() => ({ content: "{}", delayMs: 3000 }));
+  const made = startDraft(db, settings(s.url), { documentIds: [doc.id], speed: "careful" });
+  for (let i = 0; i < 50 && s.calls() === 0; i++) await new Promise((r) => setTimeout(r, 10));
+  const pressed = Date.now();
+  discardDraft(db, made.id);
+  await made.done;
+  assert.ok(Date.now() - pressed < 1000, "the work ended with the Stop");
+  for (let i = 0; i < 50 && s.hungUp() === 0; i++) await new Promise((r) => setTimeout(r, 20));
+  assert.equal(s.hungUp(), 1); // the model was told to stop writing
+  assert.equal(getDraft(db, made.id), null);
+  assert.equal(finished()[0]?.outcome, "stopped");
+  await s.close();
+});
+
 test("a draft is made, placed, and still there until discarded", async () => {
   const db = setup();
   const doc = addUpload(db, "plan.md", "The plan has three parts that we think about.\nThe end.");

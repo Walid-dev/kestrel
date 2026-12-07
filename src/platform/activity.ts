@@ -1,6 +1,8 @@
 // What runs now, for Live: each long piece of work registers, writes its steps with their time as it goes, and ends
 // with how it went. Kept in memory (the last day's endings too); the server rings the live stream on every change.
-// Watching costs nothing: no model, no file, just this list.
+// Watching costs nothing: no model, no file, just this list. Each piece of work also gets a stop switch: Stop on Live,
+// or on the page where the work runs, flips it (stopWork). The work hands the switch to its model and web calls, which
+// end at once, and it ends as stopped, whatever its own ending says.
 import { randomUUID } from "node:crypto";
 import { EventEmitter } from "node:events";
 
@@ -27,19 +29,25 @@ export type Activity = {
   started: string;
   steps: { at: string; text: string }[];
   ended: string | null;
-  outcome: "done" | "failed" | null;
+  outcome: "done" | "failed" | "stopped" | null;
   note: string;
+  stoppable: boolean; // Stop reaches it; work that writes a file in seconds (the nightly copy, the mirror) has none
+  stopping: boolean; // Stop was pressed, and the work is ending
 };
 
 export const activity = new EventEmitter();
 activity.setMaxListeners(20);
 const live = new Map<string, Activity>();
+const switches = new Map<string, AbortController>(); // each running piece of work's stop switch
 const ended: Activity[] = []; // newest first; the last day, 200 at most
 const DAY = 86_400_000;
+// the note a stopped piece of work ends with on Live, whatever its own ending said
+const STOPPED_NOTE = "you pressed Stop";
 
-export function begin(kind: Kind, title: string, link = "") {
+// id: the work's own id when it has one (a research's, a draft's), so its page can stop it by the id it knows
+export function begin(kind: Kind, title: string, link = "", opts: { id?: string; stoppable?: boolean } = {}) {
   const a: Activity = {
-    id: randomUUID(),
+    id: opts.id ?? randomUUID(),
     kind,
     title,
     link,
@@ -48,10 +56,20 @@ export function begin(kind: Kind, title: string, link = "") {
     ended: null,
     outcome: null,
     note: "",
+    stoppable: opts.stoppable ?? true,
+    stopping: false,
   };
+  const stop = new AbortController();
   live.set(a.id, a);
+  switches.set(a.id, stop);
   activity.emit("change");
   return {
+    id: a.id,
+    // the switch to hand to the work's model and web calls (client.ts, web.ts): flipped, they end at once
+    signal: stop.signal,
+    get stopped() {
+      return stop.signal.aborted;
+    },
     // again: the last step, further along (a search's count as its collector reports it), takes the last step's place
     // instead of adding a line per count
     step(text: string, again = false) {
@@ -65,9 +83,11 @@ export function begin(kind: Kind, title: string, link = "") {
     end(outcome: "done" | "failed", note = "") {
       if (a.ended) return;
       a.ended = new Date().toISOString();
-      a.outcome = outcome;
-      a.note = note.slice(0, 200);
+      a.outcome = stop.signal.aborted ? "stopped" : outcome;
+      a.note = (stop.signal.aborted ? STOPPED_NOTE : note).slice(0, 200);
+      a.stopping = false;
       live.delete(a.id);
+      switches.delete(a.id);
       ended.unshift(a);
       activity.emit("ended", a);
       const cut = Date.now() - DAY;
@@ -75,6 +95,18 @@ export function begin(kind: Kind, title: string, link = "") {
       activity.emit("change");
     },
   };
+}
+
+// Stop: true when the work was running and listens, false when it has ended or has no Stop. The work ends on its own
+// next beat: at once while it waits on the model or the web, else at its next step
+export function stopWork(id: string): boolean {
+  const a = live.get(id);
+  const stop = switches.get(id);
+  if (!a || !stop || !a.stoppable) return false;
+  a.stopping = true;
+  stop.abort();
+  activity.emit("change");
+  return true;
 }
 
 export const running = (): Activity[] => [...live.values()];

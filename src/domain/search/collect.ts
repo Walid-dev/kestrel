@@ -50,6 +50,7 @@ export function runCollector(
     cwd?: string;
     env?: Record<string, string>;
     onLine?: (line: string) => void;
+    signal?: AbortSignal; // the run's stop switch: Stop ends the collector, as its time limit does
   } = {},
 ): Promise<Collected> {
   const timeoutMs = opts.timeoutMs ?? 180_000;
@@ -64,8 +65,10 @@ export function runCollector(
         encoding: "utf8",
         cwd: opts.cwd,
         env: { ...process.env, ...opts.env },
+        signal: opts.signal,
       },
       (error, stdout, stderr) => {
+        if (opts.signal?.aborted) return resolve({ items: [], problem: "you pressed Stop" });
         const hint = (stderr || "").trim().split("\n")[0]?.slice(0, 120) ?? "";
         const browser = error ? browserProblem(stderr || "") : null;
         if (browser) return resolve({ items: [], problem: browser });

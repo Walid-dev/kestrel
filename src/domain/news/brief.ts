@@ -19,6 +19,7 @@ import {
   type NewsState,
   WINDOW_HOURS,
 } from "../../shared/news.ts";
+import { STOPPED } from "../../shared/stopped.ts";
 import { recordCall } from "../calls.ts";
 import { modelFor } from "../models.ts";
 import { Refused } from "../notes/documents.ts";
@@ -201,7 +202,9 @@ export function startNews(
 async function writeBrief(db: DatabaseSync, settings: Settings, id: string, deps: NewsDeps): Promise<void> {
   const clock = deps.clock ?? (() => new Date());
   const sources = (deps.sources ?? loadSources()).filter((s) => s.enabled);
-  const live = begin("news", "The news brief", `/news?day=${localDay(clock())}`);
+  const live = begin("news", "The news brief", `/news?day=${localDay(clock())}`, { id });
+  // the door with the brief's stop switch: Stop ends its feed reads, its article reads and the model's answers at once
+  const door = { ...settings.models, signal: live.signal };
   const steps: NewsRun["steps"] = [];
   const step = (phase: number, text: string) => {
     steps.push({ at: clock().toISOString(), phase, text });
@@ -224,9 +227,18 @@ async function writeBrief(db: DatabaseSync, settings: Settings, id: string, deps
     unsure: 0,
   };
   const finish = (state: "done" | "failed", brief: NewsBrief | null, error = "") => {
+    // one I stopped keeps nothing half written: it says it was stopped (and briefDue leaves the morning at that)
+    const stopped = live.stopped;
     db.prepare(
       "UPDATE news_briefs SET state = ?, step = '', finished = ?, brief = ?, meta = ?, error = ? WHERE id = ?",
-    ).run(state, clock().toISOString(), brief ? JSON.stringify(brief) : null, JSON.stringify(meta), error, id);
+    ).run(
+      stopped ? "failed" : state,
+      clock().toISOString(),
+      brief && !stopped ? JSON.stringify(brief) : null,
+      JSON.stringify(meta),
+      stopped ? STOPPED : error,
+      id,
+    );
     const sections = new Set(brief?.stories.map((s) => s.section)).size;
     live.end(
       state,
@@ -240,7 +252,8 @@ async function writeBrief(db: DatabaseSync, settings: Settings, id: string, deps
   try {
     if (!sources.length) return finish("failed", null, "no source is on: news/sources.json drops them all");
     step(0, `Reading ${plural(sources.length, "source")}`);
-    const got = await gather(db, sources, clock(), deps.read ?? networkReader());
+    const got = await gather(db, sources, clock(), deps.read ?? networkReader({ signal: live.signal }));
+    if (live.stopped) return finish("failed", null);
     meta.read = got.read;
     meta.failed = got.failed.map((f) => ({ name: f.name, why: f.why }));
     step(0, readLine(got));
@@ -261,11 +274,11 @@ async function writeBrief(db: DatabaseSync, settings: Settings, id: string, deps
     meta.model = write;
     const last = lastTold(db, localDay(now));
     const composed = await composeBrief(
-      settings.models,
+      door,
       { pick, write },
       items,
       { headlines: last?.stories.map((s) => s.headline) ?? [], opening: last?.opening ?? [] },
-      deps.readPage ?? ((url) => fetchPage(settings.models, url, 3000)),
+      deps.readPage ?? ((url) => fetchPage(door, url, 3000)),
       now,
       step,
       newsOf(settings).interests,
@@ -294,7 +307,8 @@ export const briefUntil = (news: NewsSettings): number =>
 // is this morning's brief due? From the set time until the latest hour (noon), once a day, catching up when the
 // computer wakes after the time, as the searches do (isDue). Before the time, yesterday's is never chased; after the
 // latest hour a missed morning waits for the next one. A morning that failed (a restart cut it short, the model's
-// door wasn't up yet after a wake) is tried once more, 15 minutes later; a second failure waits for Make it now
+// door wasn't up yet after a wake) is tried once more, 15 minutes later; a second failure, or one I stopped, waits
+// for Make it now
 export function briefDue(db: DatabaseSync, news: NewsSettings, now: Date): boolean {
   const [h, m] = news.time.split(":").map(Number);
   const slot = new Date(now.getFullYear(), now.getMonth(), now.getDate(), h, m);
@@ -305,9 +319,12 @@ export function briefDue(db: DatabaseSync, news: NewsSettings, now: Date): boole
   };
   if (!isDue({ times: [news.time], everyMinutes: 0 }, done.at, now)) return false;
   const tries = db
-    .prepare("SELECT COUNT(*) AS n, MAX(started) AS at FROM news_briefs WHERE state <> 'done' AND started >= ?")
-    .get(slot.toISOString()) as { n: number; at: string | null };
-  if (tries.n >= 2) return false;
+    .prepare(
+      "SELECT COUNT(*) AS n, MAX(started) AS at, MAX(error = ?) AS stopped FROM news_briefs WHERE state <> 'done' AND started >= ?",
+    )
+    .get(STOPPED, slot.toISOString()) as { n: number; at: string | null; stopped: number | null };
+  // a morning I stopped stays stopped: Make it now still writes it
+  if (tries.n >= 2 || tries.stopped) return false;
   return !tries.at || now.getTime() - Date.parse(tries.at) >= RETRY_MS;
 }
 

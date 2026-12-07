@@ -10,6 +10,24 @@ const Shape = z.object({ answer: z.string() });
 const settings = (url: string) => ({ url, careful: "careful-model", fast: "fast-model", contextChars: 500 });
 const ask = { model: "careful-model", system: "answer json", prompt: "made-up question", timeoutMs: 1500 };
 
+test("Stop ends a model's answer at once, and the door hears the caller hang up", async () => {
+  const s = await startStandIn(() => ({ content: '{"answer": "too late"}', delayMs: 3000 }));
+  const stop = new AbortController();
+  const started = Date.now();
+  setTimeout(() => stop.abort(), 50);
+  const got = await callModel({ ...settings(s.url), signal: stop.signal }, { ...ask, timeoutMs: 5000 }, Shape);
+  assert.ok(!got.ok && got.why === "stopped");
+  assert.ok(Date.now() - started < 1000, "it ended with the Stop, not at the answer");
+  for (let i = 0; i < 50 && s.hungUp() === 0; i++) await new Promise((r) => setTimeout(r, 20));
+  assert.equal(s.hungUp(), 1); // oMLX ends an answer whose caller left: the model is free again
+  // a call made after the Stop never reaches the door
+  const after = await callModel({ ...settings(s.url), signal: stop.signal }, ask, Shape);
+  assert.ok(!after.ok && after.why === "stopped");
+  assert.equal(s.calls(), 1);
+  await s.close();
+  assert.equal(failureWords("stopped"), "You stopped it.");
+});
+
 test("a good streamed answer comes back parsed, with its time and tokens", async () => {
   const s = await startStandIn(() => ({ content: '{"answer": "made-up"}' }));
   const got = await callModel(settings(s.url), ask, Shape);
@@ -66,7 +84,17 @@ test("an error the door sends inside the stream fails the answer, never half an 
 });
 
 test("each failure reads as plain words with what to do next, never a developer's hint", () => {
-  const outcomes: Outcome[] = ["unlisted", "too-long", "down", "timeout", "refusal", "out-of-room", "shape", "broke"];
+  const outcomes: Outcome[] = [
+    "unlisted",
+    "too-long",
+    "down",
+    "timeout",
+    "refusal",
+    "out-of-room",
+    "shape",
+    "broke",
+    "stopped",
+  ];
   for (const why of outcomes) {
     const said = failureWords(why, "Ask again");
     assert.match(said, /^[A-Z].*[.?]$/, why); // a sentence of its own

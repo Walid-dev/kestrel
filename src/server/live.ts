@@ -7,7 +7,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { zValidator } from "@hono/zod-validator";
 import type { Hono } from "hono";
 import { z } from "zod";
-import { type Activity, activity, running } from "../platform/activity.ts";
+import { type Activity, activity, running, stopWork } from "../platform/activity.ts";
 import { bus } from "./events.ts";
 
 const DAY = 86_400_000;
@@ -130,6 +130,8 @@ const oldSearchCard = (old: OldRead): Activity[] =>
           ended: null,
           outcome: null,
           note: "",
+          stoppable: true, // its Stop goes to the old setup's server, which ends its run (mountLive)
+          stopping: false,
         },
       ]
     : [];
@@ -158,6 +160,7 @@ export async function toOldSetup(
   }
 }
 const CHAT_ID = /^session-[0-9a-f-]{36}$/;
+const WORK_ID = /^[a-z0-9-]{1,64}$/i; // an id on Live: a random one, or the old setup's search card's
 
 export function mountLive(app: Hono, db: DatabaseSync, oldLive = "") {
   const waiting = () =>
@@ -259,11 +262,27 @@ export function mountLive(app: Hono, db: DatabaseSync, oldLive = "") {
       recent: log(1).slice(0, 30),
     });
   });
-  // Stop on a running chat: {chat, all}; all also pauses the queue first, so nothing new starts after it
-  const stopBody = z.object({ chat: z.string().regex(CHAT_ID), all: z.boolean().default(false) });
+  // Stop on a running chat: {chat, all}; all also pauses the queue first, so nothing new starts after it. Stop on
+  // kestrel's own work: {work}, its id on Live (a research's, a brief's: the page that runs it knows it); the old
+  // setup's search goes to that server's own Stop, which ends its run
+  const stopBody = z.union([
+    z.object({ chat: z.string().regex(CHAT_ID), all: z.boolean().default(false) }),
+    z.object({ work: z.string().regex(WORK_ID) }),
+  ]);
   app.post("/api/live/stop", async (c) => {
     const read = stopBody.safeParse(await c.req.json().catch(() => ({})));
-    if (!read.success) return c.json({ error: 'which chat? {"chat": "session-…", "all": true | false}' }, 400);
+    if (!read.success)
+      return c.json({ error: 'which work? {"work": "<its id>"}, or {"chat": "session-…", "all": true | false}' }, 400);
+    if ("work" in read.data) {
+      const { work } = read.data;
+      if (work === OLD_SEARCH_ID) {
+        const got = await toOldSetup(oldLive, "/api/stop", {});
+        bus.emit("change", { kind: "live" });
+        return c.json(got.body as object, got.code as 200);
+      }
+      if (!stopWork(work)) return c.json({ error: "that work isn't running, or it has no Stop" }, 409);
+      return c.json({ stopped: true });
+    }
     const { chat, all } = read.data;
     if (all) {
       const paused = await toOldSetup(oldLive, "/api/queue/pause", { paused: true });

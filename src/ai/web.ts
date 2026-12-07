@@ -34,11 +34,13 @@ export function isAdUrl(url: string): boolean {
 }
 
 async function web<T>(settings: ModelSettings, path: "search" | "fetch", body: Record<string, string>): Promise<T> {
+  const limit = AbortSignal.timeout(45_000);
   const res = await fetch(`${settings.url}/web/${path}`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(body),
-    signal: AbortSignal.timeout(45_000),
+    // the work's Stop ends a search or a read at once, as it ends the model's answer (client.ts)
+    signal: settings.signal ? AbortSignal.any([limit, settings.signal]) : limit,
   });
   const j = (await res.json()) as T & { ok?: boolean; error?: { message?: string } };
   if (!res.ok || j.ok === false) throw new Error(j.error?.message ?? `web ${path} answered ${res.status}`);
@@ -56,6 +58,7 @@ export async function webSearch(
   // the same words worked a minute later): one more try after a short pause before calling it empty
   let failed = "";
   for (let attempt = 0; attempt < 2; attempt++) {
+    if (settings.signal?.aborted) return { hits: [], failed: "it was stopped" }; // no second try after Stop
     try {
       const j = await web<{ results?: { title?: string; url?: string; snippet?: string }[] }>(settings, "search", {
         query,
@@ -68,7 +71,7 @@ export async function webSearch(
     } catch (e) {
       failed = e instanceof Error && e.name === "TimeoutError" ? "it took too long" : "it didn't go through";
     }
-    if (attempt === 0) await new Promise((r) => setTimeout(r, pauseMs));
+    if (attempt === 0 && !settings.signal?.aborted) await new Promise((r) => setTimeout(r, pauseMs));
   }
   return { hits: [], failed }; // no web this time: the work goes on with what kestrel knows
 }
@@ -226,7 +229,8 @@ export const hitsText = (hits: Hit[]) =>
 
 // how a read reaches the network; tests pass made-up ones (a Reach stand-in, a fetch that answers from fixtures).
 // timeoutMs: the whole read's limit, the address check and its name lookup included (15 s; tests pass a short one)
-export type PublicNet = { reach?: Reach; fetch?: typeof fetch; timeoutMs?: number };
+// signal: the work's stop switch, which ends the read at once (client.ts says how Stop works)
+export type PublicNet = { reach?: Reach; fetch?: typeof fetch; timeoutMs?: number; signal?: AbortSignal };
 export type Fetched =
   | { ok: true; status: number; url: string; text: string; headers: Headers; unchanged: boolean }
   | { ok: false; status: number; why: string };
@@ -253,7 +257,8 @@ export async function fetchPublic(
   const get = net.fetch ?? fetch;
   const max = opts.maxBytes ?? 3_000_000;
   const agent = opts.agent ?? READER_AGENT;
-  const deadline = AbortSignal.timeout(net.timeoutMs ?? PUBLIC_TIMEOUT_MS);
+  const limit = AbortSignal.timeout(net.timeoutMs ?? PUBLIC_TIMEOUT_MS);
+  const deadline = net.signal ? AbortSignal.any([limit, net.signal]) : limit;
   let at = url;
   let res: Response | null = null;
   try {

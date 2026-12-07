@@ -10,6 +10,7 @@ import { DealReport, JobReport } from "../../ai/deep/shape.ts";
 import { fetchPage, searchWeb } from "../../ai/web.ts";
 import { begin } from "../../platform/activity.ts";
 import type { Settings } from "../../platform/config.ts";
+import { STOPPED } from "../../shared/stopped.ts";
 import { recordCall } from "../calls.ts";
 import { modelFor } from "../models.ts";
 import { Refused } from "../notes/documents.ts";
@@ -87,6 +88,7 @@ export function startDeepCheck(
     "deep",
     `Deep check: ${String(l.data.title ?? "a listing")}`,
     `/searches?open=${encodeURIComponent(listingId)}`,
+    { id },
   );
   const step = (s: string) => {
     db.prepare("UPDATE deep_checks SET step = ? WHERE id = ?").run(s, id);
@@ -94,11 +96,13 @@ export function startDeepCheck(
     onStep(s);
   };
   const finish = (state: "done" | "failed", report: unknown, error = "") => {
+    // one I stopped keeps no half report, whatever its last step brought back: it says it was stopped
+    const stopped = live.stopped;
     db.prepare("UPDATE deep_checks SET state = ?, step = '', finished = ?, report = ?, error = ? WHERE id = ?").run(
-      state,
+      stopped ? "failed" : state,
       new Date().toISOString(),
-      report ? JSON.stringify(report) : null,
-      error,
+      report && !stopped ? JSON.stringify(report) : null,
+      stopped ? STOPPED : error,
       id,
     );
     live.end(state, error);
@@ -108,22 +112,24 @@ export function startDeepCheck(
       const d = l.data;
       const str = (v: unknown) => (typeof v === "string" ? v : "");
       const model = modelFor(db, settings, "search-deep");
-      const effective = { ...settings.models, careful: model, fast: model };
+      // the door with the check's stop switch: Stop ends its reads, its searches and the model's answer at once
+      const door = { ...settings.models, signal: live.signal };
+      const effective = { ...door, careful: model, fast: model };
       if (l.kind === "deals") {
         // a deal: the ad, a buying guide and the model's common problems, then the report
         step("Reading the ad");
         let ad = "";
         let adNote = "";
         try {
-          ad = await fetchPage(settings.models, l.link, 6000);
+          ad = await fetchPage(door, l.link, 6000);
         } catch (e) {
           adNote = e instanceof Error ? e.message.slice(0, 120) : "the ad didn't open";
         }
         const thing = str(d.category) || str(d.title);
         step("Searching the web");
         const hits = [
-          ...(await searchWeb(settings.models, `used ${thing} buying guide what to check`)).slice(0, 3),
-          ...(await searchWeb(settings.models, `${thing} common problems review`)).slice(0, 3),
+          ...(await searchWeb(door, `used ${thing} buying guide what to check`)).slice(0, 3),
+          ...(await searchWeb(door, `${thing} common problems review`)).slice(0, 3),
         ];
         step("Writing the report");
         const usual = usualPrices(db).get(str(d.category) || l.search) ?? null;
@@ -157,7 +163,7 @@ export function startDeepCheck(
       let postingNote = "";
       if (posting.length < 1500 && /^https:\/\//.test(l.link)) {
         try {
-          posting = (await fetchPage(settings.models, l.link, 8000)) || posting;
+          posting = (await fetchPage(door, l.link, 8000)) || posting;
         } catch (e) {
           postingNote = e instanceof Error ? e.message.slice(0, 120) : "the posting didn't open";
         }
@@ -165,9 +171,9 @@ export function startDeepCheck(
       step("Searching the web");
       const org = str(d.org) || str(d.company);
       const hits = [
-        ...(org ? await searchWeb(settings.models, `${org} company what they do employees`) : []).slice(0, 3),
-        ...(org ? await searchWeb(settings.models, `${org} layoffs OR funding OR acquisition 2026`) : []).slice(0, 3),
-        ...(await searchWeb(settings.models, `${str(d.title)} salary ${str(d.location) || "Canada"}`)).slice(0, 3),
+        ...(org ? await searchWeb(door, `${org} company what they do employees`) : []).slice(0, 3),
+        ...(org ? await searchWeb(door, `${org} layoffs OR funding OR acquisition 2026`) : []).slice(0, 3),
+        ...(await searchWeb(door, `${str(d.title)} salary ${str(d.location) || "Canada"}`)).slice(0, 3),
       ];
       step("Writing the report");
       const lo = typeof d.salaryMin === "number" ? d.salaryMin : null;

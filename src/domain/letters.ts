@@ -24,6 +24,7 @@ import { fetchPage } from "../ai/web.ts";
 import { begin } from "../platform/activity.ts";
 import type { Settings } from "../platform/config.ts";
 import { dataDir } from "../platform/paths.ts";
+import { STOPPED } from "../shared/stopped.ts";
 import { recordCall } from "./calls.ts";
 import { modelFor } from "./models.ts";
 import { Refused } from "./notes/documents.ts";
@@ -150,10 +151,12 @@ export async function reviewForApplication(
     "/writing",
   );
   try {
-    const got = await reviewText(db, settings.models, model, input, tidy(given.text), kind, given.ask ?? "");
+    // the door with the review's stop switch: Stop ends the model's answer at once
+    const door = { ...settings.models, signal: live.signal };
+    const got = await reviewText(db, door, model, input, tidy(given.text), kind, given.ask ?? "");
     if (!got.ok) throw new Refused(got.why);
     let findings = "";
-    if (check && got.review.verdict === "better") {
+    if (check && got.review.verdict === "better" && !live.stopped) {
       live.step("Checking the better version");
       const dir = join(dataDir(), "letters", "reviews", randomUUID());
       mkdirSync(dir, { recursive: true });
@@ -207,27 +210,39 @@ export function startLetter(
   busy = true;
   const dir = join(dataDir(), "letters", id);
   mkdirSync(dir, { recursive: true });
-  const live = begin("letter", `Writing ${WHAT[kind]}: ${title}`.slice(0, 120), `/writing?try=${id}`);
+  const live = begin("letter", `Writing ${WHAT[kind]}: ${title}`.slice(0, 120), `/writing?try=${id}`, { id });
   const step = (s: string) => {
     db.prepare("UPDATE letters SET step = ? WHERE id = ?").run(s, id);
     live.step(s);
   };
   const finish = (state: "done" | "failed", text: string, notes: Record<string, unknown>, error = "") => {
+    // one I stopped keeps nothing half written: it says it was stopped
+    const stopped = live.stopped;
     db.prepare(
       "UPDATE letters SET state = ?, step = '', finished = ?, text = ?, notes = ?, error = ? WHERE id = ?",
-    ).run(state, new Date().toISOString(), text, JSON.stringify(notes), error, id);
+    ).run(
+      stopped ? "failed" : state,
+      new Date().toISOString(),
+      stopped ? "" : text,
+      JSON.stringify(notes),
+      stopped ? STOPPED : error,
+      id,
+    );
     live.end(state, error);
   };
   void (async () => {
     const { folder, skill, check, pdf } = settings.apply;
     const model = modelFor(db, settings, "letter");
-    const effective = { ...settings.models, careful: model, fast: model };
+    // the door with the try's stop switch: Stop ends its reads and the model's answers at once; the checks and the
+    // PDF, programs of their own, aren't started after it
+    const door = { ...settings.models, signal: live.signal };
+    const effective = { ...door, careful: model, fast: model };
     try {
       step("Reading the posting");
       let job = str(l.data.description) || str(l.data.excerpt);
       if (job.length < 1500 && /^https:\/\//.test(l.link)) {
         try {
-          job = (await fetchPage(settings.models, l.link, 10_000)) || job;
+          job = (await fetchPage(door, l.link, 10_000)) || job;
         } catch {
           // the page didn't open: the listing's own words, if they are enough
         }
@@ -263,6 +278,7 @@ export function startLetter(
       const fixed: string[] = []; // what each check named before a fix
       let findings = "";
       for (let round = 0; check && round < 3; round++) {
+        if (live.stopped) return finish("failed", "", { model });
         step(round === 0 ? "Checking it with the applications' check" : `Checking the fix (${round} of 2)`);
         writeFileSync(letterFile, `${letter}\n`);
         const c = await run(check, [letterFile, "--job", jobFile], { APPLY_HOME: folder }, 60_000);
@@ -281,8 +297,9 @@ export function startLetter(
       }
       // the review: what a reader would make better. Its better version is kept only when the check passes it too;
       // the first draft stays in the notes
+      if (live.stopped) return finish("failed", "", { model });
       step("Reviewing it");
-      const reviewed = await reviewText(db, settings.models, model, input, letter, kind, ask);
+      const reviewed = await reviewText(db, door, model, input, letter, kind, ask);
       let review: Record<string, unknown>;
       if (reviewed.ok) {
         const r = reviewed.review;
@@ -290,7 +307,7 @@ export function startLetter(
         let held = "";
         const before = letter;
         if (r.verdict === "better" && r.better && r.better !== letter) {
-          if (check) {
+          if (check && !live.stopped) {
             step("Checking the better version");
             writeFileSync(letterFile, `${r.better}\n`);
             const c = await run(check, [letterFile, "--job", jobFile], { APPLY_HOME: folder }, 60_000);
@@ -304,6 +321,7 @@ export function startLetter(
         }
         review = { verdict: r.verdict, match: r.match, issues: r.issues, adopted, before: adopted ? before : "", held };
       } else review = { failed: reviewed.why };
+      if (live.stopped) return finish("failed", "", { model });
       writeFileSync(letterFile, `${letter}\n`);
       // only a letter is laid out as a document; an answer or a text goes on a form as it is
       if (kind === "letter") step("Laying out the PDF");

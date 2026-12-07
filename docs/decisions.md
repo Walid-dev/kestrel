@@ -5,6 +5,14 @@ technical; the plan and the runbook carry the detail.
 
 ## Decided
 
+- **2026-12-07 · Stop reaches every piece of work.** Each job kestrel starts (Research and News' Look deeper, the
+  morning brief, Writing, Ask, Notes' changes, a deep check, a lesson's update, a search) has a stop switch on its
+  Live entry (`platform/activity.ts`), and hands it to its model and web calls: Stop ends them at once, and oMLX 0.8.5
+  ends an answer whose caller hangs up, so the model is free within a second. The job keeps "You stopped it." on its
+  row; a morning brief I stopped isn't started again by itself. Notes' Stop now stops the model too (it only dropped
+  the draft). The old setup's search stops through that server's own Stop. The nightly copy and the mirror have none:
+  they write files in seconds. Rejected: checking for a stop only between steps (one model answer runs for minutes),
+  and a "stopped" state in each job's table (a migration per table for one word).
 - **2026-12-07 · The careful model is Qwen4.** The careful default is Qwen4-35B-A3B-oQ4e-mtp, in place of
   Qwen3.8-27B-oQ4e-mtp; fast stays Ornith. On this computer's door (oMLX 0.8.5) it writes 83 tokens a second at 1k
   tokens of context against Qwen3.8's 26, gives its first token at 4k in 3.8 s against 10.9, got two coding tasks

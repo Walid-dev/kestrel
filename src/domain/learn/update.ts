@@ -22,6 +22,7 @@ import type {
   UpdateSource,
   UpdateView,
 } from "../../shared/lesson-update.ts";
+import { STOPPED } from "../../shared/stopped.ts";
 import { recordCall } from "../calls.ts";
 import { modelFor } from "../models.ts";
 import { Refused } from "../notes/documents.ts";
@@ -440,18 +441,19 @@ const HTML_FIRST = "text/html,application/xhtml+xml;q=0.9,text/plain;q=0.8,*/*;q
 
 // the web on this computer: the door's search; a page read by kestrel's own public fetch (the public-web guard on every
 // hop), the door's reader when kestrel can't read it
-export function networkWeb(settings: Settings): UpdateWeb {
+// signal: the update's stop switch, which ends its searches and reads at once
+export function networkWeb(settings: Settings, signal?: AbortSignal): UpdateWeb {
   return {
-    search: (q) => searchWeb(settings.models, q),
+    search: (q) => searchWeb({ ...settings.models, signal }, q),
     read: async (url) => {
-      const got = await fetchPublic(url, { accept: HTML_FIRST, maxBytes: 3_000_000 });
+      const got = await fetchPublic(url, { accept: HTML_FIRST, maxBytes: 3_000_000, net: { signal } });
       if (got.ok) {
         const type = got.headers.get("content-type") ?? "";
         const text =
           /html|xml/i.test(type) || !type ? pageText(got.text, 200_000) : /^text\//i.test(type) ? got.text : "";
         if (text.length > 600) return text.slice(0, PAGE_CHARS);
       }
-      return fetchPage(settings.models, url, PAGE_CHARS);
+      return fetchPage({ ...settings.models, signal }, url, PAGE_CHARS);
     },
   };
 }
@@ -513,12 +515,15 @@ export function startUpdate(
       "INSERT INTO lesson_updates (id, lesson, state, step, started, base) VALUES (?, ?, 'running', 'Starting', ?, ?)",
     ).run(id, lessonId, now().toISOString(), JSON.stringify(lesson.body));
   });
-  const live = begin("lesson", `Update: ${lesson.title}`.slice(0, 120), lessonLink(lessonId));
+  const live = begin("lesson", `Update: ${lesson.title}`.slice(0, 120), lessonLink(lessonId), { id });
   const step = (s: string) => {
     db.prepare("UPDATE lesson_updates SET step = ? WHERE id = ?").run(s, id);
     live.step(s);
   };
-  const finish = (proposal: Stored | null, error = "") => {
+  const finish = (got: Stored | null, said = "") => {
+    // one I stopped proposes nothing, whatever its last step brought back: it says it was stopped
+    const proposal = live.stopped ? null : got;
+    const error = live.stopped ? STOPPED : said;
     db.prepare(
       "UPDATE lesson_updates SET state = ?, step = '', finished = ?, proposal = ?, error = ? WHERE id = ?",
     ).run(proposal ? "ready" : "failed", now().toISOString(), proposal ? JSON.stringify(proposal) : null, error, id);
@@ -530,9 +535,11 @@ export function startUpdate(
   };
   const done = (async () => {
     try {
-      const web = deps.web ?? networkWeb(settings);
+      const web = deps.web ?? networkWeb(settings, live.signal);
+      const search = spaced(web.search, deps.gapMs ?? GAP_MS);
       const { hits, pages } = await gatherPages(queries, {
-        search: spaced(web.search, deps.gapMs ?? GAP_MS),
+        // after Stop, the searches still to come don't wait their turn: there are none
+        search: (q) => (live.stopped ? Promise.resolve([]) : search(q)),
         read: (h) => web.read(h.url),
         pages: PAGES,
         perSearch: PER_SEARCH,
@@ -544,9 +551,10 @@ export function startUpdate(
       if (!pages.length) return finish(null, "no page the search found could be read: try again later");
       // only the pages read are numbered, so a change can cite nothing else
       const read = pages.map((p, i) => ({ n: i + 1, title: p.title || p.url, url: p.url, text: p.text }));
+      if (live.stopped) return finish(null);
       step("Comparing with the lesson");
       const model = modelFor(db, settings, "learn-update");
-      const effective = { ...settings.models, careful: model, fast: model };
+      const effective = { ...settings.models, careful: model, fast: model, signal: live.signal };
       const got = await callModel(
         effective,
         {

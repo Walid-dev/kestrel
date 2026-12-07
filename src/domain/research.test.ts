@@ -8,9 +8,12 @@ import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import { askPrompt, planPrompt, reportPrompt } from "../ai/research/prompt.ts";
 import { ResearchReport } from "../ai/research/shape.ts";
+import { startStandIn } from "../ai/stand-in.ts";
 import { migrate } from "../db/migrate.ts";
+import { stopWork } from "../platform/activity.ts";
 import type { Settings } from "../platform/config.ts";
 import { dataDir } from "../platform/paths.ts";
+import { STOPPED } from "../shared/stopped.ts";
 import {
   againResearch,
   answersText,
@@ -22,6 +25,7 @@ import {
   newestAnswers,
   researchContext,
   saveAbout,
+  startResearch,
   sweepResearch,
 } from "./research.ts";
 
@@ -139,4 +143,39 @@ test("what it knows about me: About me and the context files, cut to fit; the se
   assert.match(askPrompt("Which watering can?", text), /made-up gardener/);
   assert.match(askPrompt("Which watering can?", ""), /\(nothing yet\)/);
   assert.equal(answersText([{ q: "Budget?", a: "  " }]), "");
+});
+
+test("Stop on a research ends it at once, says so, and the next one can start", async () => {
+  const base = mkdtempSync(join(tmpdir(), "kestrel-research-"));
+  const db = new DatabaseSync(join(base, "t.db"));
+  migrate(db, join(base, "t.db"));
+  // the stand-in model takes its time over everything: a Stop lands while it plans the searches
+  const door = await startStandIn(() => ({ content: '{"queries": ["made-up"]}', delayMs: 3000 }));
+  const settings = {
+    models: { url: door.url, careful: "careful-model", fast: "fast-model", contextChars: 100_000 },
+  } as Settings;
+  const tick = () => new Promise((r) => setTimeout(r, 10));
+  const question = "Why do made-up teapots drip?";
+  try {
+    const id = startResearch(db, settings, { question, level: "deep" });
+    // the model has the request (it is planning the searches) when Stop comes
+    for (let i = 0; i < 100 && door.calls() === 0; i++) await tick();
+    assert.equal(getResearch(db, id)?.step, "Planning the searches");
+    const pressed = Date.now();
+    assert.ok(stopWork(id));
+    for (let i = 0; i < 100 && getResearch(db, id)?.state === "running"; i++) await tick();
+    const r = getResearch(db, id);
+    assert.deepEqual([r?.state, r?.error, r?.report], ["failed", STOPPED, null]);
+    assert.ok(Date.now() - pressed < 1000, "it ended with the Stop, not when the model finished");
+    for (let i = 0; i < 50 && door.hungUp() === 0; i++) await tick();
+    assert.equal(door.hungUp(), 1); // the model was told to stop, not left writing
+    assert.equal(door.calls(), 1); // no search after the Stop
+    assert.deepEqual(newestAnswers(db, [question]), [null]); // its story offers Look deeper again
+    // the next research can start: the stopped one gave its place back
+    const next = startResearch(db, settings, { question: "What is a made-up kettle?", level: "deep" });
+    assert.ok(stopWork(next));
+    for (let i = 0; i < 100 && getResearch(db, next)?.state === "running"; i++) await tick();
+  } finally {
+    await door.close();
+  }
 });
