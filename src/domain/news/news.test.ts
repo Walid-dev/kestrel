@@ -6,13 +6,13 @@ import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import type { FeedItem } from "../../ai/news/feeds.ts";
-import { pickPrompt, SYSTEM, writePrompt } from "../../ai/news/prompt.ts";
+import { NEWS_VERSION, pickPrompt, SYSTEM, writePrompt } from "../../ai/news/prompt.ts";
 import { BriefAnswer } from "../../ai/news/shape.ts";
 import { type StandInPlan, startStandIn } from "../../ai/stand-in.ts";
 import { migrate } from "../../db/migrate.ts";
 import { finished } from "../../platform/activity.ts";
 import { MODEL_DEFAULTS, NewsSettings, Settings } from "../../platform/config.ts";
-import type { NewsBrief } from "../../shared/news.ts";
+import { type NewsBrief, SECTIONS } from "../../shared/news.ts";
 import { STOPPED } from "../../shared/stopped.ts";
 import {
   briefDue,
@@ -431,7 +431,7 @@ test("a good answer: links only from each story's own items, a web address cut, 
     (db.prepare("SELECT purpose, outcome FROM model_calls ORDER BY at, purpose").all() as Record<string, string>[]).map(
       (r) => `${r.purpose} ${r.outcome}`,
     ),
-    ["news-pick:v3 ok", "news-write:v3 ok"],
+    [`news-pick:v${NEWS_VERSION} ok`, `news-write:v${NEWS_VERSION} ok`],
   );
   const live = finished().find((a) => a.kind === "news");
   assert.equal(live?.outcome, "done");
@@ -528,7 +528,7 @@ test("the model down: the brief fails plainly, and the items stay for Make it no
       .prepare("SELECT purpose, outcome FROM model_calls")
       .all()
       .map((r) => ({ ...r })),
-    [{ purpose: "news-pick:v3", outcome: "down" }],
+    [{ purpose: `news-pick:v${NEWS_VERSION}`, outcome: "down" }],
   );
 });
 
@@ -606,6 +606,13 @@ test("Make it now writes today's brief again from all of today's items; an empty
   assert.equal(after.run?.error, "nothing new to tell: today's brief stays");
 });
 
+test("the page leads with what changes a builder's work: models, then building, then the industry", () => {
+  assert.deepEqual(
+    SECTIONS.map((s) => s.key),
+    ["models", "building", "money", "tech", "views"],
+  );
+});
+
 test("a full day written in one story fails, and the last brief stays", async () => {
   const db = withYesterday();
   const bulk = source("bulk", { cap: 12 });
@@ -613,7 +620,7 @@ test("a full day written in one story fails, and the last brief stays", async ()
     item(`https://bulk.example.com/${i}`, `Made-up story number ${i} of the day`, 1 + i / 10),
   );
   const door = await model(
-    { stories: [1, 2, 3].map((id) => ({ section: "money", items: [id] })) },
+    { stories: [1, 2, 3].map((id) => ({ section: "tech", items: [id] })) },
     { opening: ["One thing."], stories: [{ story: 1, headline: "One thing", text: "It happened.", items: [1] }] },
   );
   const settings = settingsFor(door.url);

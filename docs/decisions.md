@@ -5,6 +5,16 @@ technical; the plan and the runbook carry the detail.
 
 ## Decided
 
+- **2026-12-07 · The news leads with what changes a builder's work.** A brief told an open model's release as its
+  fourth story, after three industry ones: the page always drew The industry and its money first, and the pick ranked
+  the industry first too (its prompt listed that section first, and its example answer began with it). Now the page
+  reads Models and research, Building with AI, then the industry, the wider tech day and the views; the pick's first
+  test is what changes the work of someone who builds with AI (a model they can use or run themselves, a tool, an API
+  or agent feature, a technique, a flaw in their tools), and the write says what each story changes for them (prompt
+  v4). The news eval gained a measure, set before the change: a day with a model or building story ranks one first.
+  0 of 3 runs before, 15 of 15 after; one opening in three now runs to four sentences, none did before
+  (docs/eval/2026-12-07-news.md). Kept: three stories a section (two for the industry dropped the day's biggest
+  industry story in one run of three). Rejected: new sources (three carried that release).
 - **2026-12-07 · Stop reaches every piece of work.** Each job kestrel starts (Research and News' Look deeper, the
   morning brief, Writing, Ask, Notes' changes, a deep check, a lesson's update, a search) has a stop switch on its
   Live entry (`platform/activity.ts`), and hands it to its model and web calls: Stop ends them at once, and oMLX 0.8.5

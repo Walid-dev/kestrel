@@ -4,11 +4,13 @@
 
 export type Section = "money" | "models" | "building" | "tech" | "views";
 
-// each section's heading, and the short name its stories' chip carries
+// each section's heading, and the short name its stories' chip carries. The order is the page's and the pick's: what
+// changes my work as someone who builds with AI first (models, building), then the industry, the wider tech day and
+// the views (docs/decisions.md, 2026-12-07)
 export const SECTIONS: { key: Section; label: string; short: string }[] = [
-  { key: "money", label: "The industry and its money", short: "Money" },
   { key: "models", label: "Models and research", short: "Models" },
   { key: "building", label: "Building with AI", short: "Building" },
+  { key: "money", label: "The industry and its money", short: "Money" },
   { key: "tech", label: "The wider tech day", short: "Tech" },
   { key: "views", label: "Views", short: "View" },
 ];
