@@ -10,7 +10,7 @@ import { useNavigate } from "react-router";
 import { onComputer, useChatLink } from "./chats.tsx";
 import { useEvents } from "./events.ts";
 import { ListingSheet } from "./search/sheet.tsx";
-import { QueuePause, StopChat } from "./stop.tsx";
+import { QueuePause, StopChat, StopWork } from "./stop.tsx";
 import { Card } from "./ui/card.tsx";
 import { cx } from "./ui/cx.ts";
 import { EmptyState } from "./ui/empty.tsx";
@@ -30,6 +30,8 @@ type Item = {
   ended: string | null;
   outcome: string | null;
   note: string;
+  stoppable?: boolean; // Stop reaches it (all but the nightly copy and the mirror)
+  stopping?: boolean; // Stop was pressed: it is ending
 };
 type App = {
   id: string;
@@ -225,9 +227,11 @@ function Steps({ steps }: { steps: { at: string; text: string }[] }) {
 const took = (text: string) => <span className="font-mono tabular-nums">{text}</span>;
 
 // a finished piece of work, as one row of the day's list: what it was (a tap opens the work itself); under it the
-// kind's chip, Failed when it failed, and its note; when it ended, and how long it took, at the end in mono
+// kind's chip, Failed when it failed (Stopped, muted, when I stopped it: not a failure), and its note; when it ended,
+// and how long it took, at the end in mono
 function LogRow({ a, go }: { a: Item; go: (link: string) => void }) {
   const failed = a.outcome === "failed";
+  const stopped = a.outcome === "stopped";
   const took = a.ended ? seconds(a.started, a.ended) : 0;
   return (
     <Row
@@ -237,6 +241,7 @@ function LogRow({ a, go }: { a: Item; go: (link: string) => void }) {
         <span className="live-log-line">
           {kindChip(a.kind)}
           {failed && <span className="chip chip-caps tone-red">Failed</span>}
+          {stopped && <span className="chip chip-caps tone-muted">Stopped</span>}
           {a.note && <span className={failed ? "text-red" : undefined}>{a.note}</span>}
         </span>
       }
@@ -403,11 +408,14 @@ export function LivePage() {
         >
           <div className="grid gap-3">
             <Steps steps={a.steps} />
-            {a.link && (
-              <div className="flex">
-                <button type="button" className="btn btn-sm" onClick={() => go(a.link)}>
-                  Open
-                </button>
+            {(a.link || a.stoppable) && (
+              <div className="flex flex-wrap items-center gap-2">
+                {a.link && (
+                  <button type="button" className="btn btn-sm" onClick={() => go(a.link)}>
+                    Open
+                  </button>
+                )}
+                {a.stoppable && <StopWork work={a.id} stopping={a.stopping} />}
               </div>
             )}
           </div>

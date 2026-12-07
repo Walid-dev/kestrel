@@ -8,7 +8,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { docKind } from "../../src/shared/markdown.ts";
+import { STOPPED } from "../../src/shared/stopped.ts";
 import { Ask } from "./ask.tsx";
+import { StopWork } from "./stop.tsx";
 import { Card } from "./ui/card.tsx";
 import { useConfirm } from "./ui/confirm.tsx";
 import { cx } from "./ui/cx.ts";
@@ -318,7 +320,12 @@ export function Writing() {
                         <>
                           <span className="font-mono whitespace-nowrap tabular-nums">{when(x.started)}</span> ·{" "}
                           {KIND_NAME[x.kind] ?? "Letter"}
-                          {x.state === "failed" && <span className="text-red"> · Failed</span>}
+                          {x.state === "failed" &&
+                            (x.error === STOPPED ? (
+                              <span className="text-muted"> · Stopped</span>
+                            ) : (
+                              <span className="text-red"> · Failed</span>
+                            ))}
                         </>
                       }
                       onOpen={() => {
@@ -430,7 +437,9 @@ function Chips({ t }: { t: Try }) {
           <span className="dot pulse" /> Writing
         </span>
       ) : t.state === "failed" ? (
-        <span className="chip chip-caps tone-red">Failed</span>
+        <span className={cx("chip chip-caps", t.error === STOPPED ? "tone-muted" : "tone-red")}>
+          {t.error === STOPPED ? "Stopped" : "Failed"}
+        </span>
       ) : t.notes.checked === false ? (
         <span className="chip chip-caps tone-muted">Not checked</span>
       ) : t.notes.findings ? (
@@ -508,7 +517,10 @@ function TryView({ t }: { t: Try }) {
       >
         <div className="grid gap-2">
           {t.state === "running" ? (
-            <p className="m-0 text-detail text-muted">{t.step || "Starting"}…</p>
+            <div className="flex flex-wrap items-center gap-3">
+              <p className="m-0 text-detail text-muted">{t.step || "Starting"}…</p>
+              <StopWork work={t.id} />
+            </div>
           ) : t.state === "failed" ? (
             <p className="m-0 text-detail text-ink">{sentence(t.error)}</p>
           ) : (

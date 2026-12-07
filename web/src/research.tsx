@@ -6,9 +6,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
+import { STOPPED } from "../../src/shared/stopped.ts";
 import { Ask as AskBox } from "./ask.tsx";
 import { block, type Cite, Cites, heard, type Say } from "./learn/blocks.tsx";
 import { type Spoken, useReader } from "./learn/voice.ts";
+import { StopWork } from "./stop.tsx";
 import { Card } from "./ui/card.tsx";
 import { useConfirm } from "./ui/confirm.tsx";
 import { cx } from "./ui/cx.ts";
@@ -48,6 +50,9 @@ type Report = {
 };
 type Full = Omit<Row, "title" | "short"> & { report: Report | null; answers: string };
 type Context = { about: string; files: { name: string; chars: number }[] };
+// a failure is one that went wrong; one I stopped is neither failed nor kept back
+const isFailed = (r: { state: string; error: string }) => r.state === "failed" && r.error !== STOPPED;
+
 // which answers the landing shows: every one, one depth, or the failed ones
 type Show = "all" | "quick" | "deep" | "failed";
 
@@ -264,12 +269,12 @@ function Ask({ onOpen }: { onOpen: (id: string) => void }) {
     all: kept.length,
     quick: kept.filter((r) => r.level === "quick").length,
     deep: kept.filter((r) => r.level === "deep").length,
-    failed: kept.filter((r) => r.state === "failed").length,
+    failed: kept.filter(isFailed).length,
   };
   const words = q.trim().toLowerCase();
   const shown = kept.filter(
     (r) =>
-      (show === "all" || (show === "failed" ? r.state === "failed" : r.level === show)) &&
+      (show === "all" || (show === "failed" ? isFailed(r) : r.level === show)) &&
       (!words || `${r.title} ${r.question} ${r.short}`.toLowerCase().includes(words)),
   );
   const filtering = kept.length >= FILTER_FROM || changed;
@@ -477,6 +482,9 @@ function Ask({ onOpen }: { onOpen: (id: string) => void }) {
                 >
                   <p className="m-0 line-clamp-2">{writing.step || "Starting"}…</p>
                   <div className="loading-bar mt-3" aria-hidden="true" />
+                  <div className="mt-3 flex">
+                    <StopWork work={writing.id} />
+                  </div>
                 </Card>
               )}
               {shown.map((r, i) => {
@@ -490,7 +498,8 @@ function Ask({ onOpen }: { onOpen: (id: string) => void }) {
                     meta={
                       <>
                         <span className={levelChip(r.level)}>{r.level}</span>
-                        {r.state === "failed" && <span className="chip chip-caps tone-red">Failed</span>}
+                        {isFailed(r) && <span className="chip chip-caps tone-red">Failed</span>}
+                        {r.error === STOPPED && <span className="chip chip-caps tone-muted">Stopped</span>}
                       </>
                     }
                     end={<span className="font-mono">{day(r.started)}</span>}
@@ -683,12 +692,15 @@ function ReportView({
         {againError}
         <Card>
           {r.state === "running" ? (
-            <span className="flex items-center gap-3">
+            <span className="flex flex-wrap items-center gap-3">
               <span className="dot tone-green pulse" />
               <span className="text-muted">{r.step || "Starting"}…</span>
+              <span className="ml-auto">
+                <StopWork work={r.id} />
+              </span>
             </span>
           ) : (
-            <span className="text-red">{sentence(r.error)}</span>
+            <span className={r.error === STOPPED ? "text-muted" : "text-red"}>{sentence(r.error)}</span>
           )}
         </Card>
       </Page>

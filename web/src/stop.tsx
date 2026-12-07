@@ -1,7 +1,8 @@
 // Stop and Pause for the agent's chats: Stop on Live's cards and on the Chat page, Pause in Live's head. Stop on an
 // application asks which one I mean (only this one, so the next queued application starts; or this one and the queue,
 // so nothing new starts until Play); Pause and Play hold the queue. Both go through kestrel to the old setup's server,
-// which runs the applications.
+// which runs the applications. StopWork is the Stop of kestrel's own work (a research, the morning brief, a letter…),
+// on Live's card and on the page that runs it.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
@@ -23,6 +24,27 @@ function useLivePost(path: string) {
       queryClient.invalidateQueries({ queryKey: ["apply"] });
     },
   });
+}
+
+// Stop on a piece of kestrel's work, by its id on Live: it ends at once while the work waits on the model or the web.
+// Stopping…, from the press until the work has ended (stopping: Live says it is ending), then the work's page and Live
+// show it stopped
+export function StopWork({ work, stopping = false }: { work: string; stopping?: boolean }) {
+  const queryClient = useQueryClient();
+  const stop = useMutation({
+    mutationFn: () => post("/api/live/stop", { work }),
+    // every view of the work hears it end: Live, and the page that runs it
+    onSettled: () => queryClient.invalidateQueries(),
+  });
+  const ending = stopping || stop.isPending || stop.isSuccess;
+  return (
+    <>
+      {stop.isError && <span className="text-small text-red">{(stop.error as Error).message}</span>}
+      <button type="button" className="btn btn-sm btn-danger" disabled={ending} onClick={() => stop.mutate()}>
+        {ending ? "Stopping…" : "Stop"}
+      </button>
+    </>
+  );
 }
 
 export function StopChat({ chat, applying }: { chat: string; applying: boolean }) {

@@ -21,8 +21,10 @@ import {
   PHASES,
   SECTIONS,
 } from "../../../src/shared/news.ts";
+import { STOPPED } from "../../../src/shared/stopped.ts";
 import { Ask, Spark } from "../ask.tsx";
 import { type Spoken, useReader } from "../learn/voice.ts";
+import { StopWork } from "../stop.tsx";
 import { cx } from "../ui/cx.ts";
 import { EmptyState } from "../ui/empty.tsx";
 import { List, Row } from "../ui/list.tsx";
@@ -186,7 +188,10 @@ function Today() {
           {running && <Steps run={running} />}
           {failed && (
             <div className="news-failed" role="status">
-              <span className="dot tone-orange news-failed-mark" aria-hidden="true" />
+              <span
+                className={cx("dot news-failed-mark", failed.run.error === STOPPED ? "tone-muted" : "tone-orange")}
+                aria-hidden="true"
+              />
               <p className="m-0">
                 {failed.title} didn't finish.{" "}
                 {/[.!?]$/.test(failed.run.error) ? failed.run.error : `${failed.run.error}.`}
@@ -600,6 +605,9 @@ function Steps({ run }: { run: NewsRun }) {
         })}
       </ol>
       <div className="loading-bar" aria-hidden="true" />
+      <div className="flex">
+        <StopWork work={run.id} />
+      </div>
     </div>
   );
 }

@@ -113,9 +113,10 @@ reading width is 720.
   `icon`, `title`, `line`, `end`; `cols` gives two columns from 64rem. Rows are 40 / 48 (one line) or 54 / 62 (two),
   their hairlines start at the text.
 - Chips are mono, 20 tall, in the caps voice (`chip chip-caps`), one colour per meaning: needs me pink; review today
-  cyan; learning, Ask and deep work purple; done and at work green; new muted. On Live's Now, work at work reads the
-  same whatever its kind: the green edge and pulsing dot, the kind in muted words, no chip; a search is muted in the
-  Activity log too, never purple. `.money` is the pay or price pill
+  cyan; learning, Ask and deep work purple; done and at work green; new muted; stopped muted (I stopped it: not a
+  failure, never red). On Live's Now, work at work reads the same whatever its kind: the green edge and pulsing dot,
+  the kind in muted words, no chip, and Stop (red, `StopWork` in `web/src/stop.tsx`) beside Open; a search is muted
+  in the Activity log too, never purple. `.money` is the pay or price pill
   (Mono 500 12, 22 tall) in the money scale's tone. A listing the rules set aside leads its card's head with its
   reason, in the Left out stage's grey ("Left out · US only"), until a stage is pressed. A filter's All comes first.
 - `Dialog` (`web/src/ui/dialog.tsx`) — every box: a native dialog opened with `showModal`, 440 wide (900 with `wide`),

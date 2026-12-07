@@ -16,6 +16,7 @@ const KINDS: Record<string, string> = {
   refusal: "the model answered nothing",
   shape: "the model's answer wasn't in the expected form",
   broke: "the computer's model stopped with an error",
+  stopped: "you stopped it",
 };
 export function plainWhy(error: string): string {
   const kind = /^the model didn't answer well: ([a-z-]+)/.exec(error)?.[1];
