@@ -5,6 +5,13 @@ technical; the plan and the runbook carry the detail.
 
 ## Decided
 
+- **2026-12-07 · The careful model is Qwen4.** The careful default is Qwen4-35B-A3B-oQ4e-mtp, in place of
+  Qwen3.8-27B-oQ4e-mtp; fast stays Ornith. On this computer's door (oMLX 0.8.5) it writes 83 tokens a second at 1k
+  tokens of context against Qwen3.8's 26, gives its first token at 4k in 3.8 s against 10.9, got two coding tasks
+  right where Qwen3.8 spent its whole budget thinking on one, and read a test invoice as well. A use picked on the
+  Models screen keeps its pick; only the fallback changed. Rejected: Qwen4 as the fast model too, since Ornith reads
+  long input 2.7 to 4.9 times faster.
+
 - **2026-12-05 · How kestrel is built from now on.** AGENTS.md's runbook steps and gates gave way to seven rules:
   the cause first; no real case in code or prompts; a test guards a behaviour I'd notice; evals measure, live; an app
   that misses its goal is removed to its branch; finish before adding; the decision log keeps decisions. A step still

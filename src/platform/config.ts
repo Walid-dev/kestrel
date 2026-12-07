@@ -7,11 +7,12 @@ import { z } from "zod";
 import { NEWS_INTERESTS } from "../shared/news.ts";
 import { dataDir, isDeployed } from "./paths.ts";
 
-// this computer's model door and its two models (docs/decisions.md, 2026-11-21); settings.json overrides any of it.
+// this computer's model door and its two models (docs/decisions.md, 2026-11-21; careful since 2026-12-07);
+// settings.json overrides any of it.
 // Outside the deployed app the doors are dead unless settings.json names one (DEAD_DOOR, below)
 export const MODEL_DEFAULTS = {
   url: "http://127.0.0.1:8000/v1",
-  careful: "Qwen3.8-27B-oQ4e-mtp",
+  careful: "Qwen4-35B-A3B-oQ4e-mtp",
   fast: "Ornith-1.5-35B-A3B-MLX-4bit",
   contextChars: 160_000,
 };
