@@ -24,7 +24,7 @@ import { notesHelper } from "../notes/ask.ts";
 import { Refused } from "../notes/documents.ts";
 import { searchesHelper } from "../search/ask.ts";
 import { tasksHelper } from "../tasks/ask.ts";
-import { applicationsHelper, researchHelper, writingHelper } from "./pages.ts";
+import { applicationsHelper, guideHelper, researchHelper, writingHelper } from "./pages.ts";
 import {
   DOING,
   isTool,
@@ -75,6 +75,7 @@ const HELPERS: Record<string, Helper> = {
   research: { ...researchHelper, tools: WEB },
   writing: writingHelper,
   applications: applicationsHelper,
+  guide: guideHelper,
   news: { ...newsHelper, tools: WEB },
 };
 export const ASK_APPS = Object.keys(HELPERS) as [string, ...string[]];
