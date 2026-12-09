@@ -6,6 +6,11 @@
 // written in the repo. It never prints what it found: only the file and the kind, with how to fix it. Free-form
 // personal details (an employer, a search's words) have no pattern: keeping those out is AGENTS.md's rule and the
 // reviews.
+// Two ways a line is exempt, both decided by me, not by the pattern: a home path inside a URL is a web path (a
+// citation like https://genai.owasp.org/home/resources is not a home directory on this computer), so URLs are blanked
+// before the home-path test; and this machine's git config can list exact strings the owner allows (`git config
+// --get-all guard.allow`), which are blanked before every test — the allow list stays machine-local and uncommitted,
+// so no personal name lives in any file.
 import { execFileSync, spawnSync } from "node:child_process";
 import { hostname, userInfo } from "node:os";
 import { resolve } from "node:path";
@@ -45,9 +50,26 @@ export function ownNames(): string[] {
 const HOME_PATH = /(?:\/Users|\/home)\/[A-Za-z][\w.-]+/;
 const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/;
 const PHONE = /(?:\+\d{1,3}[ .-]?)?\(?\d{3}\)?[ .-]\d{3}[ .-]\d{4}(?!\d)/;
+// a URL with a scheme, up to the next whitespace: its path is a web path, so the home-path test skips it. A real
+// home path written away from a URL is still caught. One limit: a real path glued to a URL with no whitespace
+// between them is blanked with it, a rare shape the guard accepts missing.
+const URL = /[a-z][a-z0-9+.-]*:\/\/\S+/gi;
+
+// exact strings the owner allows on this machine, from the local git config, lowercased; unset means none
+function allowedNames(): string[] {
+  try {
+    return execFileSync("git", ["config", "--get-all", "guard.allow"], { encoding: "utf8" })
+      .split("\n")
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .map((s) => s.toLowerCase());
+  } catch {
+    return [];
+  }
+}
 
 // the added lines of a diff (git diff or git log -p, unified=0), each checked against the patterns and the names
-export function scanDiff(diff: string, names: string[]): Finding[] {
+export function scanDiff(diff: string, names: string[], allow: string[] = []): Finding[] {
   const findings: Finding[] = [];
   let file = "";
   const seen = new Set<string>();
@@ -64,8 +86,12 @@ export function scanDiff(diff: string, names: string[]): Finding[] {
       continue;
     }
     if (!line.startsWith("+") || line.startsWith("+++")) continue;
-    const text = line.slice(1);
-    if (HOME_PATH.test(text)) note("a home path with a user name (write ~ instead)");
+    // blank the allowed exact strings, then the URLs: the home-path test sees neither
+    let text = line.slice(1);
+    if (allow.length)
+      text = text.replace(new RegExp(allow.map((a) => a.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|"), "gi"), " ");
+    const clean = text.replace(URL, " ");
+    if (HOME_PATH.test(clean)) note("a home path with a user name (write ~ instead)");
     if (EMAIL.test(text)) note("an email address");
     if (PHONE.test(text)) note("a phone-number shape");
     const lower = text.toLowerCase();
@@ -98,6 +124,10 @@ function refuse(findings: Finding[], where: string): never {
   console.error(`The guard refused this ${where}:`);
   for (const f of findings) console.error(`  - ${f.file || "(somewhere in the diff)"}: ${f.kind}`);
   console.error("Remove it, or build a made-up value at run time so no literal matches. Never use --no-verify.");
+  if (findings.some((f) => f.kind.includes("account name")))
+    console.error(
+      'If a name is yours and meant to sit here, allow that exact string on this machine: git config --add guard.allow "<string>".',
+    );
   process.exit(1);
 }
 
@@ -114,7 +144,7 @@ function checkStaged() {
       file: "the staged changes",
       kind: "a key, password or token (gitleaks git --staged shows it privately)",
     });
-  findings.push(...scanDiff(git(["diff", "--cached", "--unified=0"]), ownNames()));
+  findings.push(...scanDiff(git(["diff", "--cached", "--unified=0"]), ownNames(), allowedNames()));
   if (findings.length) refuse(findings, "commit");
 }
 
@@ -133,7 +163,7 @@ function checkPush(input: string) {
         [{ file: localRef, kind: "a key, password or token in a pushed commit (gitleaks shows it privately)" }],
         "push",
       );
-    const findings = scanDiff(git(["log", "-p", "--unified=0", ...range]), names);
+    const findings = scanDiff(git(["log", "-p", "--unified=0", ...range]), names, allowedNames());
     if (findings.length) refuse(findings, "push");
   }
 }

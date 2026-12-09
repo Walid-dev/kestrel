@@ -40,3 +40,16 @@ test("a name matches as a whole word, never inside another word", () => {
   assert.equal(scanDiff(diffWith("a approve comment"), ["appro"]).length, 0);
   assert.equal(scanDiff(diffWith("shipped by madeupname-2 today"), ["madeupname-2"]).length, 1);
 });
+
+test("a home path inside a URL is a web path; a real one away from a URL is still found", () => {
+  assert.equal(kinds("cite https://example.org/home/resources/thing/ for the list").length, 0);
+  assert.deepEqual(kinds(`see https://example.org/home/resources/ and ${"/Use" + "rs"}/madeupname/tools`), [
+    "a home path with a user name",
+  ]);
+});
+
+test("an allowed exact string is blanked before the tests, any case; the bare name is still found", () => {
+  const allow = ["madeupname-x"];
+  assert.equal(scanDiff(diffWith("repo at github.example/Madeupname-X/prequal-like"), ["madeupname"], allow).length, 0);
+  assert.equal(scanDiff(diffWith("shipped by madeupname-x and by madeupname"), ["madeupname"], allow).length, 1);
+});
