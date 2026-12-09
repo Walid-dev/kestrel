@@ -36,6 +36,7 @@ export type AppName =
   | "Applications"
   | "Writing"
   | "Interview prep"
+  | "Guide"
   | "Cost"
   | "Models"
   | "Live";
@@ -150,6 +151,12 @@ export const APPS: Record<AppName, { tone?: Tone; to: string; icon: ReactNode }>
         <path d="M9 9.5h6M9 12h4" />
       </>,
     ),
+  },
+  // a bookmark: the guide is a document to come back to, not a task to finish
+  Guide: {
+    tone: "green",
+    to: "/guide",
+    icon: icon(<path d="M6.5 3.5h11V20.5l-5.5-4.2-5.5 4.2z" />),
   },
   Cost: {
     tone: "yellow",

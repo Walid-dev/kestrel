@@ -12,6 +12,7 @@ import {
   Applications,
   Cost,
   Design,
+  Guide,
   InterviewHelper,
   LearnLesson,
   LearnPack,
@@ -66,6 +67,7 @@ if (rootEl)
                 <Route path="live" element={<LivePage />} />
                 <Route path="cost" element={<Cost />} />
                 <Route path="design" element={<Design />} />
+                <Route path="guide" element={<Guide />} />
                 <Route path="chats" element={<Chats />} />
                 <Route path="research" element={<Research />} />
                 <Route path="news" element={<News />} />

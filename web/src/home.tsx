@@ -28,6 +28,7 @@ const LIST: [AppName, string][] = [
   ["Applications", "Every application, by state"],
   ["Writing", "Cover letters and answers"],
   ["Interview prep", "Answers to say, and the helper"],
+  ["Guide", "The field guide for the new role"],
 ];
 
 // Cost and Models, the two pages about the models themselves, in a list of their own under the apps

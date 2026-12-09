@@ -4,6 +4,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
 import type { AskPage } from "../../ai/ask/prompt.ts";
+import { GUIDE_HEAD, guideText } from "../../shared/guide.ts";
 import { getApplication, listApplications, retryApplication } from "../apply/apply.ts";
 import { LessonBody, lessonText } from "../learn/lessons.ts";
 import { getLetter, listLetters } from "../letters.ts";
@@ -124,3 +125,26 @@ export function runRetry(db: DatabaseSync, _settings: unknown, ref: string, acti
 export const researchHelper = { page: researchPage };
 export const writingHelper = { page: writingPage };
 export const applicationsHelper = { page: applicationsPage, act: { describe: describeRetry, run: runRetry } };
+
+// the field guide: the whole document is the page, and the answers come from it and nowhere else. No tools of its
+// own (tools: []), so no web search runs freely; the rule below says answers come from the guide alone, and a
+// question it does not cover gets the plain refusal. The cap is a safety net, set above the document's length.
+const GUIDE_CHARS = 160_000;
+
+export function guidePage(_db: DatabaseSync, ref: string): AskPage | null {
+  if (ref !== "field-guide") return null;
+  return {
+    app: "Guide",
+    what: "the field guide: one document on the new role — how the company works, the patterns, the method, the concepts, a 90-day plan, the questions, the templates and the glossary",
+    title: GUIDE_HEAD.title,
+    link: "/guide",
+    context: cut(guideText(), GUIDE_CHARS),
+    tools: [
+      "THE RULE FOR THIS PAGE, over anything above that says otherwise:",
+      "- The guide text above is the whole of what you answer from. Answer from it, in its words and its order.",
+      '- When the guide does not cover the question, say plainly: "Not found in the guide." Do not fill the gap from general knowledge, and never invent a section, a number, a checklist key or a quote from it.',
+    ].join("\n"),
+  };
+}
+
+export const guideHelper = { page: guidePage, tools: [] };

@@ -215,6 +215,7 @@ const DOCK: Place[] = [
       "Applications",
       "Writing",
       "Interview prep",
+      "Guide",
       "Live",
     ] as const
   ).map(place),
