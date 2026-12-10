@@ -1310,6 +1310,10 @@ span.filter-row-name {
 }
 .page-reading {
   max-width: 720px;
+  /* A page that does not take the shell's full width centres itself on a computer, so the leftover space sits
+     evenly on both sides instead of piling up on the right. On a phone the page already fills the width, so the
+     auto margins are zero there. */
+  margin-inline: auto;
 }
 /* A reading page that also carries a rail needs the width the rail layout was sized for: the 720px cap would
    squeeze the main column to a few hundred pixels and crush whatever sits beside a figure into a column of single
