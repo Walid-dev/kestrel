@@ -1311,6 +1311,15 @@ span.filter-row-name {
 .page-reading {
   max-width: 720px;
 }
+/* A reading page that also carries a rail needs the width the rail layout was sized for: the 720px cap would
+   squeeze the main column to a few hundred pixels and crush whatever sits beside a figure into a column of single
+   letters. Once a rail shares the page, the cap becomes the rail layout's own width: main column to 52rem, 32
+   apart, rail 280 to 340. */
+@media (min-width: 64rem) {
+  .page-reading:has(.with-rail) {
+    max-width: calc(52rem + 32px + 340px);
+  }
+}
 /* PageHead: the back link and the page's tools on one row, the eyebrow, the title, the line under it. A long word in
    a title breaks rather than widen the page */
 .page-head {
