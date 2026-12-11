@@ -5,6 +5,15 @@ technical; the plan and the runbook carry the detail.
 
 ## Decided
 
+- **2026-12-11 · My recent Ask chats get one list, reachable from any page.** The Ask box lives on each page, so a
+  chat I started on one page was hard to pick up from another: asking about a lesson, then wanting that chat again
+  meant finding the lesson and reopening it. Now `GET /api/ask/chats` lists my recent chats — the page each was asked
+  on, by its title and link, how many questions I asked it, and whether one is still answering — newest spoken to
+  first, the newest 40. A chat whose page is gone (a lesson deleted, a news day deleted) is left out, so no link in
+  the list leads to a page that isn't there. The list reads one grouped query over `ask_messages`, the table every
+  Ask question is stored in. Rejected: a recents list on each page (the ask was to reach any chat from any page);
+  keeping a chat whose page is gone (a link to a page that answers it isn't there any more).
+
 - **2026-12-11 · A starred story stays askable after its day is deleted, and Starred's page draws the day's own
   card.** Ask on a news story was built on the day's brief: delete the day and the story had no page, so its Ask went
   nowhere, and Starred's page showed only a static kept copy, with no way to ask. Now a star keeps the story askable

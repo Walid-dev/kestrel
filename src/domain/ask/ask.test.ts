@@ -24,6 +24,7 @@ import { listNotes } from "../notes/notes.ts";
 import { findListings } from "../search/ask.ts";
 import { addTask, listTasks } from "../tasks/tasks.ts";
 import { actOn, askPage, clearConversation, conversation, searchOn, sweepAsks } from "./ask.ts";
+import { listChats } from "./chats.ts";
 import { queryOf } from "./tools.ts";
 
 function setup() {
@@ -817,4 +818,45 @@ test("a conversation longer than the model reads at once keeps its latest questi
       ["done", 1],
     ],
   );
+});
+
+test("the recent-chats list shows my chats newest first, how many questions each took and whether one is still answering, and leaves out a chat whose page is gone", () => {
+  const db = setup();
+  const ask = (id: string, ref: string, role: "me" | "model", state: "writing" | "done" | "failed", at: string) =>
+    db
+      .prepare("INSERT INTO ask_messages (id, app, ref, role, state, at) VALUES (?, 'learn', ?, ?, ?, ?)")
+      .run(id, ref, role, state, at);
+  // a chat on spout: two questions, both answered, last spoken to on the 1st
+  ask("s1", "spout", "me", "done", "2026-12-01T09:00:00.000Z");
+  ask("s2", "spout", "model", "done", "2026-12-01T09:00:01.000Z");
+  ask("s3", "spout", "me", "done", "2026-12-01T09:02:00.000Z");
+  // a chat on lid: one question, the model still answering it, spoken to on the 2nd
+  ask("l1", "lid", "me", "done", "2026-12-02T09:00:00.000Z");
+  ask("l2", "lid", "model", "writing", "2026-12-02T09:00:01.000Z");
+  // a chat on a lesson that is gone: the newest, but nowhere to go back to
+  ask("g1", "ghost", "me", "done", "2026-12-03T09:00:00.000Z");
+  assert.deepEqual(
+    listChats(db).map((c) => [c.app, c.ref, c.title, c.link, c.asked, c.answering, c.at]),
+    [
+      ["learn", "lid", "About lids", "/learn/lesson/lid", 1, true, "2026-12-02T09:00:01.000Z"],
+      ["learn", "spout", "About spouts", "/learn/lesson/spout", 2, false, "2026-12-01T09:02:00.000Z"],
+    ],
+  );
+});
+
+test("the recent-chats list keeps the newest 40 chats and leaves out the rest", () => {
+  const db = setup();
+  const first = Date.parse("2026-12-01T00:00:00Z");
+  for (let i = 0; i < 41; i++) {
+    addLesson(db, "pack:teapots", `Lesson ${i}`, { say: ["A made-up lesson."] }, i, `les${i}`);
+    db.prepare("INSERT INTO ask_messages (id, app, ref, role, state, at) VALUES (?, 'learn', ?, 'me', 'done', ?)").run(
+      `m${i}`,
+      `les${i}`,
+      new Date(first + i * 60_000).toISOString(),
+    );
+  }
+  const chats = listChats(db);
+  assert.equal(chats.length, 40);
+  assert.equal(chats[0].ref, "les40");
+  assert.equal(chats[39].ref, "les1");
 });

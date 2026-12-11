@@ -17,6 +17,7 @@ import {
   sweepAsks,
   undoOn,
 } from "../domain/ask/ask.ts";
+import { listChats } from "../domain/ask/chats.ts";
 import { Refused } from "../domain/notes/documents.ts";
 import type { Settings } from "../platform/config.ts";
 import { bus } from "./events.ts";
@@ -32,6 +33,8 @@ export function mountAsk(app: Hono, db: DatabaseSync, settings: Settings) {
     const { app: name, ref } = c.req.valid("query");
     return c.json({ messages: conversation(db, name, ref) });
   });
+  // my recent chats, the most recently spoken to first, each one's page and how its Ask went
+  app.get("/api/ask/chats", (c) => c.json({ chats: listChats(db) }));
   app.post("/api/ask", zValidator("json", page.extend({ text: z.string().min(1).max(4000) })), (c) => {
     try {
       return c.json({ messages: askPage(db, settings, c.req.valid("json")).messages });
