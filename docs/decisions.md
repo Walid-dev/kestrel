@@ -5,6 +5,17 @@ technical; the plan and the runbook carry the detail.
 
 ## Decided
 
+- **2026-12-11 · Starred stories get their own page; a starred story opens in place.** The starred list lived as a
+  second view of All days (`/news/days?view=starred`, a Seg at the top), and a star behaved two ways: one whose day
+  still showed its story opened that day's page at the story — a trip away from the list — and one whose day was
+  deleted opened its kept copy in a box. Now the News head's ★ Starred button opens its own page, `/news/starred`:
+  every star a row, newest starred first; tapping a row opens the kept copy under the row, in place, and a second tap
+  closes it — one behaviour for every star, deleted day or not, and nothing leaves the page. The kept copy always
+  opens: a star keeps its own copy at star time, so what is shown never depends on the day's brief still being there;
+  the `shown` flag now only says when the copy is all that is left, so unstar asks first. All days keeps the days and
+  the find. Rejected: keeping both behaviours (the trip to the day's page is the redirect this was asked to remove);
+  a dialog per star (the ask was to stay on the page).
+
 - **2026-12-07 · The news leads with what changes a builder's work.** A brief told an open model's release as its
   fourth story, after three industry ones: the page always drew The industry and its money first, and the pick ranked
   the industry first too (its prompt listed that section first, and its example answer began with it). Now the page

@@ -111,7 +111,8 @@ export type NewsDays = { days: NewsDay[]; total: number; since: string | null; s
 
 // GET /api/news/stars: every story starred, the newest starred first: a copy of the story as its brief told it, its
 // day, its brief and its number there (#s<n>), when it was starred, and whether its day's page still shows that brief
-// (the day not deleted, the brief not replaced by Make it now): then it opens there, else the copy opens itself
+// (the day not deleted, the brief not replaced by Make it now). The Starred page always opens the copy, in place;
+// shown says when the copy is all that is left, so unstar asks first
 export type NewsStar = { brief: string; n: number; day: string; starred: string; shown: boolean; story: NewsStory };
 export type NewsStars = { stars: NewsStar[] };
 

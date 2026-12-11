@@ -1,7 +1,7 @@
 // Stars on News: a story I want to keep, starred from its card. A star takes a copy of the story as its brief told it
 // (the headline, the text, the section, the figure, the links), with its day and its brief, so it stays when the day
-// is deleted. All days' Starred lists them, the newest starred first; each opens its day at the story while that
-// day's page still shows its brief (not deleted, not replaced by Make it now), else the copy itself.
+// is deleted. The Starred page lists them, the newest starred first; each opens its kept copy in place, whether or
+// not its day's page still shows it.
 import type { DatabaseSync } from "node:sqlite";
 import type { NewsBrief, NewsStar, NewsStory } from "../../shared/news.ts";
 
@@ -29,7 +29,8 @@ export function unstarStory(db: DatabaseSync, brief: string, n: number): boolean
 }
 
 // every star, the newest starred first; shown: its brief is still the one its day's page shows (that day's newest
-// written, as days.ts reads it), so it opens there
+// written, as days.ts reads it). The Starred page always opens the kept copy; shown says when the copy is all that
+// is left, so unstar asks first
 export function listStars(db: DatabaseSync): NewsStar[] {
   return (
     db

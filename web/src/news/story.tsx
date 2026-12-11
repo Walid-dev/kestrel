@@ -1,9 +1,16 @@
-// What a story's card and a starred story's kept copy share: its links as source chips, and what its star says on
-// hover (the star itself is the shared one, web/src/ui/star.tsx).
-import type { NewsLink } from "../../../src/shared/news.ts";
-import { points } from "./data.ts";
+// What a story's card, the days' lists and a starred story's kept copy share: its section's chip, its links as source
+// chips, and what its star says on hover (the star itself is the shared one, web/src/ui/star.tsx).
+import { type NewsLink, SECTIONS, type Section } from "../../../src/shared/news.ts";
+import { points, SECTION_TONE } from "./data.ts";
 
-export const STAR_HINT = "Keep it under All days › Starred, even once its day is deleted";
+export const STAR_HINT = "Keep it under Starred, even once its day is deleted";
+
+// a story's section, as its chip says it
+export const SectionChip = ({ section }: { section: Section }) => (
+  <span className={`chip chip-caps tone-${SECTION_TONE[section]}`}>
+    {SECTIONS.find((s) => s.key === section)?.short}
+  </span>
+);
 
 const LOCK = (
   <svg

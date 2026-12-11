@@ -62,7 +62,7 @@ export const useFind = (words: string) =>
     placeholderData: keepPreviousData,
   });
 
-// every story starred, the newest starred first (All days' Starred)
+// every story starred, the newest starred first (the Starred page)
 export const useStars = () =>
   useQuery({
     queryKey: ["news-days", "stars"],

@@ -136,7 +136,7 @@ reading width is 720.
   `hint`), `value`, `onChange`, `modes`. What a pick means goes in its hint line under the bar, never a second line
   inside it. `seg-modes` marks the picked mode with a dot.
 - `Star` (`web/src/ui/star.tsx`) — anything kept for later. On a card or a row, `bare`: the ★ alone at the right end
-  of the card's top line (a news story, where Searches' cards show theirs) or of the row (All days' Starred), and the
+  of the card's top line (a news story, where Searches' cards show theirs) or of the row (News' Starred page), and the
   toggle itself: grey while off, yellow while on, no word, named by `label` ("Star “<headline>”"), drawn 32 round (44
   on touch) with its margins taken back, so the row keeps its height. In a sheet (Searches' listing), the pill: a
   yellow ★ and Star or Starred, pressed while starred, beside the other actions. Props: `on`, `onPress`, `busy` (a
@@ -267,9 +267,9 @@ reading width is 720.
   Delete (`btn-quiet btn-danger`, after Confirm); deleted, the sheet says so first on an inner block, shows the
   listing as it was with nothing to change, and offers Restore in Apply's place; a stage's colour comes
   from one map (`STAGES`); a history (News' All days) lists by month, a hundred at a time with Show older, a find at
-  its top and a ✕ per row that deletes after Confirm, and a Seg before them for what was starred (the page's head
-  links straight to it, `?view=starred`): there a ★ taken off leaves its row in place, struck through, until the page
-  is left, and gives the star back.
+  its top and a ✕ per row that deletes after Confirm. What was starred has its own page (News' head links straight to
+  it, `/news/starred`): each row opens its kept copy under the row, in place, a second tap closing it; a ★ taken off
+  leaves its row in place, struck through, until the page is left, and gives the star back.
 - Home, top to bottom: the head (the date over the wolf and kestrel, the aside beside them), the news card (News in
   indigo, its headlines in words alone), the live line and the figures (the shared `Figures`), the apps (each its own
   colour, from the app map), then Cost and Models.

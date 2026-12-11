@@ -1688,6 +1688,12 @@ span.filter-row-name {
 .list-row:has(.list-open):active {
   background: color-mix(in srgb, var(--strong) 5%, var(--surface));
 }
+/* the kept copy of a starred story, open under its row in the Starred list: the card's words stacked in the same
+   card, not a row of its own */
+.list-kept {
+  padding: 10px 14px 14px;
+  border-top: 1px solid var(--line);
+}
 @media (min-width: 64rem) {
   .list-cols {
     display: grid;
