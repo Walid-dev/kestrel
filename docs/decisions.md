@@ -5,6 +5,14 @@ technical; the plan and the runbook carry the detail.
 
 ## Decided
 
+- **2026-12-11 · A news story's Ask box stays open or shut as I left it.** The Ask under a story
+  shut again on every visit: come back to the day's page, or to Starred, and each box was closed. Now
+  whether it's open is kept per story in this browser (`kestrel-ask:news:<brief>:<n>` — the story's brief
+  and number, its conversation's ref), so a story I left open is still open when I return. The day's page
+  and Starred's draw the one card, so one key serves both and they agree. Rejected: keeping it for the visit
+  only (the ask was for it to stay as I left it), and a separate key per page (the two pages would disagree
+  about the same story).
+
 - **2026-12-11 · The recent Ask chats get a page of their own, and a place in the bar and the dock.** The list
   `GET /api/ask/chats` from the last change had nowhere to land. Now `/ask` lists my recent chats, newest first: each
   row its title, the app it was asked on, how many questions I asked it, and when it last moved — or that one's still

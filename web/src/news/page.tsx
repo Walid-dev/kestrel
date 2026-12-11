@@ -388,7 +388,17 @@ export function Story({
 }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [asking, setAsking] = useState(false);
+  // the story's conversation ref, and the Ask box's state: whether the box is open or closed is kept per story in
+  // this browser, so a story I left open is still open when I come back to it
+  const refId = `${brief}:${n}`;
+  const askKey = `kestrel-ask:news:${refId}`;
+  const [asking, setAsking] = useState(() => {
+    try {
+      return localStorage.getItem(askKey) === "open";
+    } catch {
+      return false;
+    }
+  });
   const star = useStar();
   // the page guards the star (onStar set): its on comes from the page; else a press shows at once
   const on = onStar ? starred : star.isPending ? star.variables.on : starred;
@@ -413,7 +423,6 @@ export function Story({
   const main = story.links[0];
   const tone = SECTION_TONE[story.section];
   const panel = `s${n}-ask`;
-  const refId = `${brief}:${n}`;
   return (
     <article id={`s${n}`} className={cx("card news-story", target && "card-tone tone-accent")}>
       <div className="news-story-meta">
@@ -457,10 +466,16 @@ export function Story({
             aria-controls={asking ? panel : undefined}
             title="Ask the computer's model about this story: it can read its sources and search the web"
             onClick={() => {
+              const next = !asking;
               // closed again: the count beside Ask reads again, with what was just asked — on the day's page and on
               // Starred's, whose stars read under "news-days"
               if (asking) for (const key of ["news", "news-days"]) queryClient.invalidateQueries({ queryKey: [key] });
-              setAsking(!asking);
+              setAsking(next);
+              try {
+                localStorage.setItem(askKey, next ? "open" : "closed");
+              } catch {
+                // storage off: it stays as it is for this visit
+              }
             }}
           >
             <span className="news-ask-spark">
