@@ -5,6 +5,14 @@ technical; the plan and the runbook carry the detail.
 
 ## Decided
 
+- **2026-12-11 · The recent Ask chats get a page of their own, and a place in the bar and the dock.** The list
+  `GET /api/ask/chats` from the last change had nowhere to land. Now `/ask` lists my recent chats, newest first: each
+  row its title, the app it was asked on, how many questions I asked it, and when it last moved — or that one's still
+  answering. A tap opens the chat where it lives. Ask joins the bottom bar and the dock right after Chat, marked by
+  the spark it's drawn with and the purple the design already gives Ask, and the page comes in with the tabs so it
+  opens as fast as them. Rejected: leaving the list with no place in the nav, when the ask was to reach any chat from
+  any page; hanging it off the dock's Chat, which is a different chat altogether.
+
 - **2026-12-11 · My recent Ask chats get one list, reachable from any page.** The Ask box lives on each page, so a
   chat I started on one page was hard to pick up from another: asking about a lesson, then wanting that chat again
   meant finding the lesson and reopening it. Now `GET /api/ask/chats` lists my recent chats — the page each was asked

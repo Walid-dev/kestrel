@@ -1,7 +1,7 @@
 // Each page as its own file in the build, so a phone opening one page downloads that page and the shared code, not
 // every page. A page comes in when its route first shows (React's lazy); the frame around it shows a quiet line if
 // that takes a moment, and a plain message if the page can't come at all (the computer asleep before the page was
-// ever opened here). After the first screen, the other pages come in quietly: the five tabs first, then the rest, so
+// ever opened here). After the first screen, the other pages come in quietly: the six tabs first, then the rest, so
 // a tab never waits on the network and the service worker keeps a copy of every page for when the computer sleeps.
 // Home and Chat stay in the first file: the frame itself (app.tsx) uses parts of both.
 import { Component, lazy, type ReactNode, Suspense, useEffect, useState } from "react";
@@ -32,10 +32,11 @@ const load = {
   newsDays: () => import("./news/days.tsx"),
   newsStarred: () => import("./news/starred.tsx"),
   guide: () => import("./guide/page.tsx"),
+  askChats: () => import("./askchats.tsx"),
 };
 
 // the tabs on the phone's bottom bar that live in a file of their own (Home and Chat are in the first file)
-const TABS: (keyof typeof load)[] = ["searches", "learnPacks", "live"];
+const TABS: (keyof typeof load)[] = ["searches", "askChats", "learnPacks", "live"];
 
 export const Searches = lazy(() => load.searches().then((m) => ({ default: m.Searches })));
 export const SearchSettings = lazy(() => load.searchSettings().then((m) => ({ default: m.SearchSettings })));
@@ -61,6 +62,7 @@ export const News = lazy(() => load.news().then((m) => ({ default: m.News })));
 export const NewsDays = lazy(() => load.newsDays().then((m) => ({ default: m.NewsDays })));
 export const NewsStarred = lazy(() => load.newsStarred().then((m) => ({ default: m.NewsStarred })));
 export const Guide = lazy(() => load.guide().then((m) => ({ default: m.Guide })));
+export const AskChats = lazy(() => load.askChats().then((m) => ({ default: m.AskChats })));
 
 // After the first screen is up and the browser is idle: the tabs, then every other page. A file already loaded costs
 // nothing (the browser keeps one copy of each module), and a file whose name hasn't changed comes from the cache. A

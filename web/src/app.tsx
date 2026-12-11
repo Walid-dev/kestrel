@@ -7,6 +7,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router";
+import { Spark } from "./ask.tsx";
 import { useChatLink } from "./chats.tsx";
 import { useEvents } from "./events.ts";
 import { Mark } from "./mark.tsx";
@@ -195,30 +196,31 @@ type Place = { to: string; label: string; icon: React.ReactNode; tone: string };
 const HOME: Place = { to: "/", label: "Home", icon: <Mark size={22} fill="currentColor" tight />, tone: "tone-pink" };
 const place = (app: AppName): Place => ({ to: APPS[app].to, label: app, icon: APPS[app].icon, tone: appTone(app) });
 
-const BAR: Place[] = [HOME, ...(["Searches", "Chat", "Learn", "Live"] as const).map(place)];
+// Ask isn't an app in the map — it's the question box every app carries — so it's a place of its own, marked by the
+// spark it's drawn with and the purple the design gives Ask
+const ASK: Place = { to: "/ask", label: "Ask", icon: <Spark size={22} />, tone: "tone-purple" };
+
+const BAR: Place[] = [HOME, place("Searches"), place("Chat"), ASK, place("Learn"), place("Live")];
 
 // under a mouse or a trackpad, every app at the screen's right edge, the old pages' dock: the pointer at the edge
 // slides it in, a click goes there, leaving lets it slide away. The wolf first, as Home; Live last, with its badge.
 // Touch screens keep the tab bar.
 const DOCK: Place[] = [
   HOME,
-  ...(
-    [
-      "Searches",
-      "Chat",
-      "Learn",
-      "Notes",
-      "Tasks",
-      "Research",
-      "News",
-      "Quiz",
-      "Applications",
-      "Writing",
-      "Interview prep",
-      "Guide",
-      "Live",
-    ] as const
-  ).map(place),
+  place("Searches"),
+  place("Chat"),
+  ASK,
+  place("Learn"),
+  place("Notes"),
+  place("Tasks"),
+  place("Research"),
+  place("News"),
+  place("Quiz"),
+  place("Applications"),
+  place("Writing"),
+  place("Interview prep"),
+  place("Guide"),
+  place("Live"),
 ];
 
 function Dock({ status }: { status: Status }) {

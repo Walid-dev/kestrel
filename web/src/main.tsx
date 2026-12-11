@@ -10,6 +10,7 @@ import { Chats } from "./chats.tsx";
 import { Home } from "./home.tsx";
 import {
   Applications,
+  AskChats,
   Cost,
   Design,
   Guide,
@@ -70,6 +71,7 @@ if (rootEl)
                 <Route path="design" element={<Design />} />
                 <Route path="guide" element={<Guide />} />
                 <Route path="chats" element={<Chats />} />
+                <Route path="ask" element={<AskChats />} />
                 <Route path="research" element={<Research />} />
                 <Route path="news" element={<News />} />
                 <Route path="news/days" element={<NewsDays />} />
