@@ -268,8 +268,9 @@ reading width is 720.
   listing as it was with nothing to change, and offers Restore in Apply's place; a stage's colour comes
   from one map (`STAGES`); a history (News' All days) lists by month, a hundred at a time with Show older, a find at
   its top and a ✕ per row that deletes after Confirm. What was starred has its own page (News' head links straight to
-  it, `/news/starred`): each row opens its kept copy under the row, in place, a second tap closing it; a ★ taken off
-  leaves its row in place, struck through, until the page is left, and gives the star back.
+  it, `/news/starred`): each row opens the same card its day's page draws, the story with its Ask and Look deeper,
+  right under the row, in place, a second tap closing it, even once its day is deleted; a ★ taken off leaves its row
+  in place, struck through, until the page is left, and gives the star back.
 - Home, top to bottom: the head (the date over the wolf and kestrel, the aside beside them), the news card (News in
   indigo, its headlines in words alone), the live line and the figures (the shared `Figures`), the apps (each its own
   colour, from the app map), then Cost and Models.

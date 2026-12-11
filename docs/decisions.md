@@ -5,6 +5,16 @@ technical; the plan and the runbook carry the detail.
 
 ## Decided
 
+- **2026-12-11 · A starred story stays askable after its day is deleted, and Starred's page draws the day's own
+  card.** Ask on a news story was built on the day's brief: delete the day and the story had no page, so its Ask went
+  nowhere, and Starred's page showed only a static kept copy, with no way to ask. Now a star keeps the story askable
+  on its own: the ask page falls back to the kept copy when the brief is gone, on the same ref, so the day's page and
+  Starred's share one conversation, and each star carries its asked, answering and deeper, so its ★ and Ask show the
+  true state. Starred's page drops the static kept-copy view and draws the story card the day's page draws, under the
+  row, Ask and Look deeper and all, the card's ★ routed through the page's guarded unstar. Rejected: a second
+  kept-copy ask path (the same data and one component do it); a kept copy you can read but not ask (the dead end this
+  removes).
+
 - **2026-12-11 · Starred stories get their own page; a starred story opens in place.** The starred list lived as a
   second view of All days (`/news/days?view=starred`, a Seg at the top), and a star behaved two ways: one whose day
   still showed its story opened that day's page at the story — a trip away from the list — and one whose day was

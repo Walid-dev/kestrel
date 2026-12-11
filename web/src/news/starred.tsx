@@ -1,8 +1,9 @@
 // Starred: every story starred, the newest starred first, each a row of its headline, its section's chip, its day and
-// its first source. Tapping a row opens the story right here — the full copy its star kept, no trip to its day's page,
-// which may have been deleted — and a second tap closes it: every star opens the same way, its day deleted or not.
-// The ★ at the row's end unstars it (asking first when the kept copy is all that is left); a live one unstars at once
-// and stays in place, struck through, until the page is left: its ★ stars it again.
+// its first source. Tapping a row opens the story right here — the same card its day's page draws, with its Ask and
+// Look deeper, reading the full copy its star kept, no trip to its day's page, which may have been deleted — and a
+// second tap closes it: every star opens the same way, its day deleted or not. The ★ at the row's end unstars it
+// (asking first when the kept copy is all that is left); a live one unstars at once and stays in place, struck
+// through, until the page is left: its ★ stars it again.
 import { Fragment, useState } from "react";
 import type { NewsStar } from "../../../src/shared/news.ts";
 import { useConfirm } from "../ui/confirm.tsx";
@@ -12,7 +13,8 @@ import { List, Row } from "../ui/list.tsx";
 import { Page } from "../ui/page.tsx";
 import { Star } from "../ui/star.tsx";
 import { dayName, plural, sentence, useStar, useStars } from "./data.ts";
-import { Links, SectionChip, STAR_HINT } from "./story.tsx";
+import { Story } from "./page.tsx";
+import { SectionChip, STAR_HINT } from "./story.tsx";
 
 const keyOf = (s: { brief: string; n: number }) => `${s.brief}:${s.n}`;
 const thisYear = (day: string) => day.startsWith(String(new Date().getFullYear()));
@@ -113,6 +115,8 @@ export function NewsStarred() {
               const source = s.story.links[0]?.source;
               const on = live.has(id);
               const isOpen = open === id;
+              // what the ★ shows while a press is pending: the state it is heading to
+              const shownOn = going(s) ? star.variables?.on === true : on;
               return (
                 <Fragment key={id}>
                   <Row
@@ -149,7 +153,7 @@ export function NewsStarred() {
                     end={
                       <Star
                         bare
-                        on={going(s) ? star.variables?.on === true : on}
+                        on={shownOn}
                         busy={going(s)}
                         label={`Star “${s.story.headline}”`}
                         hint={STAR_HINT}
@@ -159,7 +163,23 @@ export function NewsStarred() {
                   />
                   {isOpen && (
                     <li className="list-kept">
-                      <Kept star={s} />
+                      <p className="eyebrow m-0">
+                        Starred · {dayOf(s.day)}
+                        {!s.shown && " · its day's page no longer shows it"}
+                      </p>
+                      <Story
+                        n={s.n}
+                        story={s.story}
+                        headline={s.story.headline}
+                        text={s.story.text}
+                        brief={s.brief}
+                        asked={s.asked}
+                        answering={s.answering}
+                        starred={shownOn}
+                        deeper={s.deeper}
+                        onStar={(next) => (next ? restar(s) : unstar(s))}
+                        starBusy={going(s)}
+                      />
                     </li>
                   )}
                 </Fragment>
@@ -169,40 +189,5 @@ export function NewsStarred() {
         </section>
       )}
     </Page>
-  );
-}
-
-// a starred story's kept copy, open under its row: its day, its headline, then its card's words — its section's chip,
-// its number, its source, the story, its links. The row's own ★ unstars it; nothing here needs the day's page.
-function Kept({ star }: { star: NewsStar }) {
-  const s = star.story;
-  return (
-    <div className="news-kept">
-      <p className="eyebrow m-0">
-        Starred · {dayOf(star.day)}
-        {!star.shown && " · its day's page no longer shows it"}
-      </p>
-      <h2 className="m-0 text-head">{s.headline}</h2>
-      <div className="news-story-meta">
-        <SectionChip section={s.section} />
-        {s.figure && !s.unsure && (
-          <span
-            className={cx("money", s.trend === "up" && "tone-great", s.trend === "down" && "tone-poor")}
-            title="The number that matters"
-          >
-            {s.figure}
-          </span>
-        )}
-        {s.links[0] && <span className="news-story-from">{s.links[0].source}</span>}
-      </div>
-      <p className="m-0 text-body text-ink">{s.text}</p>
-      {s.unsure && <p className="m-0 text-small text-muted">A number here wasn't found in its sources.</p>}
-      <div className="news-story-foot">
-        {s.links.map((l) => (
-          <Links key={l.url} link={l} />
-        ))}
-      </div>
-      <p className="m-0 text-small text-muted">This is the copy its star kept.</p>
-    </div>
   );
 }

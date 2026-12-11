@@ -358,8 +358,10 @@ function brief(
 // its links, then Ask and Look deeper last. The star (the ★ alone at the top line's right end, Searches' card's)
 // shows a press at once and keeps a copy of the story (the Starred page). Ask opens the story's conversation under
 // its foot, in the same card (Ask's bare look: no box in a box); its button says how many questions the story took
-// while it is closed. A link to the story (#s3) lights its edge in the accent
-function Story({
+// while it is closed. A link to the story (#s3) lights its edge in the accent. The Starred page draws this same card
+// under a starred story's row: there onStar guards the star itself (it asks before unstar), so the card's own star
+// stays out and its on and busy come from the page
+export function Story({
   n,
   story,
   headline,
@@ -369,6 +371,8 @@ function Story({
   answering,
   starred,
   deeper,
+  onStar,
+  starBusy,
 }: {
   n: number;
   story: NewsStory;
@@ -379,12 +383,15 @@ function Story({
   answering: boolean; // an answer being written: the closed button says so, as Ask's own head does
   starred: boolean;
   deeper: string | null; // Research's newest answer to its headline: Look deeper opens it instead of asking again
+  onStar?: (next: boolean) => void; // the page guards the star (the Starred page asks before unstar): then this card's own star stays out
+  starBusy?: boolean; // the page's star mutation is in flight for this story
 }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [asking, setAsking] = useState(false);
   const star = useStar();
-  const on = star.isPending ? star.variables.on : starred;
+  // the page guards the star (onStar set): its on comes from the page; else a press shows at once
+  const on = onStar ? starred : star.isPending ? star.variables.on : starred;
   const target = useLocation().hash === `#s${n}`;
   const look = useMutation({
     mutationFn: async () => {
@@ -419,10 +426,10 @@ function Story({
         <Star
           bare
           on={on}
-          busy={star.isPending}
+          busy={onStar ? (starBusy ?? false) : star.isPending}
           label={`Star “${story.headline}”`}
           hint={STAR_HINT}
-          onPress={() => star.mutate({ brief, n, on: !on })}
+          onPress={() => (onStar ? onStar(!on) : star.mutate({ brief, n, on: !on }))}
         />
       </div>
       <div className="news-story-head">
@@ -450,8 +457,9 @@ function Story({
             aria-controls={asking ? panel : undefined}
             title="Ask the computer's model about this story: it can read its sources and search the web"
             onClick={() => {
-              // closed again: the count beside Ask reads again, with what was just asked
-              if (asking) queryClient.invalidateQueries({ queryKey: ["news"] });
+              // closed again: the count beside Ask reads again, with what was just asked — on the day's page and on
+              // Starred's, whose stars read under "news-days"
+              if (asking) for (const key of ["news", "news-days"]) queryClient.invalidateQueries({ queryKey: [key] });
               setAsking(!asking);
             }}
           >
@@ -488,7 +496,7 @@ function Story({
         </span>
       </div>
       {look.isError && <p className="m-0 text-small text-red">{sentence((look.error as Error).message)}</p>}
-      {star.isError && (
+      {!onStar && star.isError && (
         <p className="m-0 text-small text-red" role="alert">
           The star didn't land: {(star.error as Error).message}
         </p>
