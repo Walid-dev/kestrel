@@ -1,13 +1,15 @@
 // Stars on News, on an in-memory database with made-up briefs: a star keeps a copy of its story, once; it outlives its
 // day's deletion and its brief's replacement (then it opens as the copy, not the day); the newest starred comes
 // first; a story past a brief's last, or of a brief not written, can't be starred; the page and the days list count
-// them.
+// them; each star carries its Ask button's state, and its story stays askable from the kept copy once its day is
+// deleted.
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import { migrate } from "../../db/migrate.ts";
 import { NewsSettings, Settings } from "../../platform/config.ts";
 import type { NewsBrief, NewsStory } from "../../shared/news.ts";
+import { newsPage } from "./ask.ts";
 import { newsState } from "./brief.ts";
 import { daysKept, deleteDay, newsDays } from "./days.ts";
 import { listStars, starStory, unstarStory } from "./stars.ts";
@@ -114,4 +116,40 @@ test("a star keeps its story's copy, once; it outlives the day's delete and a re
     listStars(db).map((s) => `${s.brief}:${s.n}`),
     ["b24:3", "b24:2"],
   );
+});
+
+test("a star carries its Ask button's state, and its story stays askable after its day is deleted", () => {
+  const db = memory();
+  run(db, "b23", "2026-11-23", brief("Brew 3 answers twice as fast", "Kettle raises a made-up fortune"));
+  assert.equal(starStory(db, "b23", 1, at(1)), true);
+
+  // one question asked of the story and the model still writing its answer; Research answered its headline
+  db.prepare(
+    "INSERT INTO ask_messages (id, app, ref, role, text, state, at) VALUES (?, 'news', ?, 'me', ?, 'done', ?)",
+  ).run("q1", "b23:1", "What does this mean?", "2026-11-23T09:00:00.000Z");
+  db.prepare(
+    "INSERT INTO ask_messages (id, app, ref, role, text, state, at) VALUES (?, 'news', ?, 'model', '', 'writing', ?)",
+  ).run("q2", "b23:1", "2026-11-23T09:00:01.000Z");
+  db.prepare(
+    "INSERT INTO research (id, question, level, state, step, started) VALUES (?, ?, 'quick', 'done', '', ?)",
+  ).run("r1", "Brew 3 answers twice as fast", "2026-11-23T09:05:00.000Z");
+
+  const s = listStars(db)[0];
+  assert.equal(s.asked, 1);
+  assert.equal(s.answering, true);
+  assert.equal(s.deeper, "r1");
+
+  // the day deleted: its brief is gone, and the story stays askable from the copy its star kept (the delete waits
+  // for an answer being written, so this one is done first)
+  db.prepare("UPDATE ask_messages SET state = 'done' WHERE id = 'q2'").run();
+  assert.equal(deleteDay(db, "2026-11-23"), 1);
+  const page = newsPage(db, "b23:1");
+  assert.equal(page?.title, "Brew 3 answers twice as fast");
+  assert.equal(page?.link, "/news/starred");
+  const context = page?.context ?? "";
+  assert.match(context, /THE DAY: 2026-11-23/);
+  assert.match(context, /THE STORY: Brew 3 answers twice as fast, in a few made-up sentences\./);
+  assert.match(context, /ITS DAY'S PAGE WAS DELETED/);
+  // a story that was never starred has no page, before or after the delete
+  assert.equal(newsPage(db, "b23:2"), null);
 });

@@ -112,8 +112,20 @@ export type NewsDays = { days: NewsDay[]; total: number; since: string | null; s
 // GET /api/news/stars: every story starred, the newest starred first: a copy of the story as its brief told it, its
 // day, its brief and its number there (#s<n>), when it was starred, and whether its day's page still shows that brief
 // (the day not deleted, the brief not replaced by Make it now). The Starred page always opens the copy, in place;
-// shown says when the copy is all that is left, so unstar asks first
-export type NewsStar = { brief: string; n: number; day: string; starred: string; shown: boolean; story: NewsStory };
+// shown says when the copy is all that is left, so unstar asks first. Each star also carries its Ask button's state —
+// how many questions it took, whether the model is answering now — and Research's newest answer to its headline, so
+// the story's card looks the same there as on its day's page
+export type NewsStar = {
+  brief: string;
+  n: number;
+  day: string;
+  starred: string;
+  shown: boolean;
+  story: NewsStory;
+  asked: number;
+  answering: boolean;
+  deeper: string | null;
+};
 export type NewsStars = { stars: NewsStar[] };
 
 // GET /api/news/find: the stories whose headline or text hold every word, newest day first, at most 50 (more: others
